@@ -45,6 +45,12 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
         return GetHandle(dynamicActor);
     }
 
+    public DynamicActor? GetDynamicActor(Actor actor)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        return FindItem(x => ReferenceEquals(x, actor));
+    }
+
     public void OnNativeStreamIn(Actor actor, Player player)
     {
         if (FindItem(x => ReferenceEquals(x, actor)) is { } item)

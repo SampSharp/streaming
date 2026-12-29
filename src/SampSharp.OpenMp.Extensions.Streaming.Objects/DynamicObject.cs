@@ -18,14 +18,27 @@ public class DynamicObject : StreamedComponent
     {
         _timeProvider = timeProvider;
         _rotation = rotation;
-        ModelId = modelId;
+        _modelId = modelId;
         DrawDistance = drawDistance;
     }
 
     /// <summary>
     /// Gets the model ID.
     /// </summary>
-    public int ModelId { get; }
+    private int _modelId;
+
+    /// <summary>
+    /// Gets or sets the model of the object. Changing it creates the object again for the players which see it.
+    /// </summary>
+    public int ModelId
+    {
+        get => _modelId;
+        set
+        {
+            _modelId = value;
+            NotifyChanged(StreamedProperty.Model);
+        }
+    }
 
     /// <summary>
     /// Gets the draw distance, or 0 for the default of the model.
@@ -87,6 +100,11 @@ public class DynamicObject : StreamedComponent
     /// Gets a value indicating whether the object is moving.
     /// </summary>
     public bool IsMoving => _movement is not null;
+
+    /// <summary>
+    /// Gets the position to which the object is moving, or <see langword="null" />.
+    /// </summary>
+    public Vector3? TargetPosition => _movement?.To;
 
     internal Vector3 MoveTarget => _movement?.To ?? base.Position;
 
@@ -170,6 +188,14 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Updates the index of a moving object. Returns whether it arrived.
     /// </summary>
+    /// <summary>
+    /// Gets a material of the object, or <see langword="null" />.
+    /// </summary>
+    public DynamicObjectMaterial? GetMaterial(int materialIndex)
+    {
+        return _materials.GetValueOrDefault(materialIndex);
+    }
+
     internal bool AdvanceMovement()
     {
         if (_movement is not { } m)

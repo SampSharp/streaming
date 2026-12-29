@@ -54,4 +54,35 @@ public interface IDynamicObjectService
     /// streamed in. It is destroyed when the object streams out.
     /// </summary>
     PlayerObject? GetPlayerObject(Player player, DynamicObject dynamicObject);
+
+    /// <summary>
+    /// Gets the dynamic object which a player object of a player represents, such as the target of the camera of the
+    /// player, or <see langword="null" />.
+    /// </summary>
+    DynamicObject? GetDynamicObject(Player player, PlayerObject playerObject);
+
+    /// <summary>
+    /// Lets a player edit an object. It stays streamed in while the player edits it. The result is raised as
+    /// <c>OnPlayerEditDynamicObject(Player, DynamicObject, ObjectEditResponse, Vector3 position, Vector3 rotation)</c>
+    /// and is not applied to the object by itself.
+    /// </summary>
+    /// <returns><see langword="false" /> if the object could not be streamed in for the player.</returns>
+    bool Edit(Player player, DynamicObject dynamicObject);
+
+    /// <summary>
+    /// Stops the editing of a player.
+    /// </summary>
+    void CancelEdit(Player player);
+
+    /// <summary>
+    /// Attaches the camera of a player to an object, which stays streamed in until <see cref="DetachCamera" />. A player
+    /// can either edit an object or watch one.
+    /// </summary>
+    /// <returns><see langword="false" /> if the object could not be streamed in for the player.</returns>
+    bool AttachCamera(Player player, DynamicObject dynamicObject);
+
+    /// <summary>
+    /// Puts the camera of a player behind the player again.
+    /// </summary>
+    void DetachCamera(Player player);
 }

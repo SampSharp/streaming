@@ -28,4 +28,9 @@ public interface IDynamicActorService
     /// Gets the actor which currently represents a dynamic actor, or <see langword="null" /> if no player is near it.
     /// </summary>
     Actor? GetActor(DynamicActor dynamicActor);
+
+    /// <summary>
+    /// Gets the dynamic actor which an actor represents, such as <c>Player.TargetActor</c>, or <see langword="null" />.
+    /// </summary>
+    DynamicActor? GetDynamicActor(Actor actor);
 }

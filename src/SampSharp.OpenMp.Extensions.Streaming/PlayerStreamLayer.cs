@@ -349,6 +349,11 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected virtual void OnItemRemoved(TItem item)
     {
+        foreach (var player in _pinned.Where(x => x.Value == item).Select(x => x.Key).ToArray())
+        {
+            _pinned.Remove(player);
+        }
+
         foreach (var (player, streamed) in _players)
         {
             if (streamed.Remove(item, out var handle))
