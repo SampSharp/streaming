@@ -12,6 +12,9 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
     private readonly DynamicActorOptions _options;
     private readonly IWorldService _worldService;
 
+    // The players which each actor is streamed in for. open.mp reports nothing when an actor is destroyed.
+    private readonly Dictionary<DynamicActor, HashSet<Player>> _viewers = [];
+
     public DynamicActorStreamer(IEntityManager entityManager, IWorldService worldService, IEventDispatcher eventDispatcher,
         IOptions<StreamingOptions> streamingOptions, IOptions<DynamicActorOptions> options, IActorCapacity capacity) : base(streamingOptions.Value, eventDispatcher)
     {
@@ -55,15 +58,32 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
     {
         if (FindItem(x => ReferenceEquals(x, actor)) is { } item)
         {
+            if (!_viewers.TryGetValue(item, out var viewers))
+            {
+                _viewers[item] = viewers = [];
+            }
+
+            viewers.Add(player);
             RaiseStreamIn(item, player);
         }
     }
 
     public void OnNativeStreamOut(Actor actor, Player player)
     {
-        if (FindItem(x => ReferenceEquals(x, actor)) is { } item)
+        if (FindItem(x => ReferenceEquals(x, actor)) is { } item && _viewers.TryGetValue(item, out var viewers) &&
+            viewers.Remove(player))
         {
             RaiseStreamOut(item, player);
+        }
+    }
+
+    public override void RemovePlayer(Player player)
+    {
+        base.RemovePlayer(player);
+
+        foreach (var viewers in _viewers.Values)
+        {
+            viewers.Remove(player);
         }
     }
 
@@ -86,6 +106,14 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
 
     protected override void StreamOut(DynamicActor item, Actor handle)
     {
+        if (_viewers.Remove(item, out var viewers))
+        {
+            foreach (var player in viewers)
+            {
+                RaiseStreamOut(item, player);
+            }
+        }
+
         if (handle.IsComponentAlive)
         {
             handle.Destroy();

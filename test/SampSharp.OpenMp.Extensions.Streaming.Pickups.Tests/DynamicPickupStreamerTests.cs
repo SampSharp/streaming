@@ -68,6 +68,20 @@ public class DynamicPickupStreamerTests
     }
 
     [Fact]
+    public void Leaving_should_raise_stream_out_also_when_the_pickup_is_destroyed_for_it()
+    {
+        var item = Create();
+        Update(_player);
+
+        _player.Position = new Vector3(1000, 0, 0);
+        Update(_player);
+
+        _events.Names.ShouldBe(["OnDynamicStreamIn", "OnDynamicStreamOut"]);
+        _events.Events[^1].Arguments.ShouldBe([item.Entity, _player.Entity]);
+        _streamer.GetPickup(item).ShouldBeNull();
+    }
+
+    [Fact]
     public void A_pickup_should_not_be_created_while_the_pool_is_full()
     {
         Create();

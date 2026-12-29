@@ -15,6 +15,7 @@ BenchmarkSwitcher.FromAssembly(typeof(StreamingBenchmarks).Assembly).Run(args);
 [MemoryDiagnoser]
 public class StreamingBenchmarks
 {
+    private Item[] _changed = null!;
     private PlayerLayer _playerLayer = null!;
     private GlobalLayer _globalLayer = null!;
     private Player[] _players = null!;
@@ -47,6 +48,7 @@ public class StreamingBenchmarks
             }
         }
 
+        _changed = _playerLayer.Items.Items.Take(100).ToArray();
         _players = Enumerable.Range(0, Players).Select(_ => (Player)entities.AddPlayer(Point())).ToArray();
         _observers = _players.Select(x => StreamObserver.FromPlayer(x)).ToArray();
 
@@ -78,7 +80,19 @@ public class StreamingBenchmarks
         _globalLayer.Update();
     }
 
-    private sealed class Item(Vector3 position, float streamDistance) : StreamedComponent(position, streamDistance);
+    [Benchmark]
+    public void Change100Items()
+    {
+        foreach (var item in _changed)
+        {
+            item.Touch();
+        }
+    }
+
+    private sealed class Item(Vector3 position, float streamDistance) : StreamedComponent(position, streamDistance)
+    {
+        public void Touch() => NotifyChanged(StreamedProperty.Appearance);
+    }
 
     private sealed class PlayerLayer(StreamingOptions options)
         : PlayerStreamLayer<Item, object>(options, new FakeEventDispatcher())
@@ -95,6 +109,14 @@ public class StreamingBenchmarks
 
         protected override void OnStreamedIn(Player player, Item item)
         {
+        }
+
+        protected override void OnItemChanged(Item item, StreamedProperty property)
+        {
+            foreach (var viewer in GetViewers(item).ToArray())
+            {
+                GC.KeepAlive(viewer.Handle);
+            }
         }
     }
 

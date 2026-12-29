@@ -380,11 +380,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         }
 
         var max = GetMaxStreamed(player);
-        if (candidates.Count > max)
-        {
-            candidates.Sort(StreamCandidate<TItem>.Order);
-            candidates.RemoveRange(max, candidates.Count - max);
-        }
+        StreamCandidate<TItem>.KeepBest(candidates, max);
 
         foreach (var candidate in candidates)
         {

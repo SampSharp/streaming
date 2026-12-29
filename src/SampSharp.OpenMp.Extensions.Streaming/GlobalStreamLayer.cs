@@ -149,11 +149,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
         }
 
         var max = Math.Max(0, MaxStreamed);
-        if (_candidates.Count > max)
-        {
-            _candidates.Sort(StreamCandidate<TItem>.Order);
-            _candidates.RemoveRange(max, _candidates.Count - max);
-        }
+        StreamCandidate<TItem>.KeepBest(_candidates, max);
 
         _selected.Clear();
         foreach (var candidate in _candidates)

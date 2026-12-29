@@ -6,10 +6,12 @@
 
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Moq" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming/SampSharp.OpenMp.Extensions.Streaming.csproj" />
+    <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Pickups/SampSharp.OpenMp.Extensions.Streaming.Pickups.csproj" />
     <Compile Include="../../test/Shared/Fakes.cs" LinkBase="Shared" />
   </ItemGroup>
 

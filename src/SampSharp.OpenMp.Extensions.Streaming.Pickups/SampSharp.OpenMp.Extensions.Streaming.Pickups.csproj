@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SampSharp.OpenMp.Extensions.Streaming.Pickups.Tests" />
+    <InternalsVisibleTo Include="SampSharp.OpenMp.Extensions.Streaming.Benchmarks" />
   </ItemGroup>
 
 </Project>

@@ -120,6 +120,19 @@ public class DynamicActorStreamerTests
     }
 
     [Fact]
+    public void Destroying_an_actor_for_distance_should_raise_stream_out_for_who_saw_it()
+    {
+        _streamer.CreateActor(71, Vector3.Zero, 0);
+        Update();
+        _streamer.OnNativeStreamIn(_created[0], _player);
+
+        _player.Position = new Vector3(1000, 0, 0);
+        Update();
+
+        _events.Names.ShouldBe(["OnDynamicStreamIn", "OnDynamicStreamOut"]);
+    }
+
+    [Fact]
     public void Actors_cannot_be_shown_or_hidden_per_player()
     {
         var item = _streamer.CreateActor(71, Vector3.Zero, 0);

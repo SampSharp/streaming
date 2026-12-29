@@ -11,7 +11,17 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
     private readonly IEventDispatcher _eventDispatcher;
     private readonly DynamicPickupOptions _options;
     private readonly IWorldService _worldService;
-    private readonly Dictionary<DynamicPickup, Viewers> _viewers = [];
+    // The players from which each pickup is hidden.
+    private readonly Dictionary<DynamicPickup, HashSet<Player>> _hidden = [];
+
+    // The pickups which each player is near, as reported by the stream events.
+    private readonly Dictionary<Player, HashSet<DynamicPickup>> _seeing = [];
+
+    // Reused between updates.
+    private readonly List<(Player Player, StreamObserver Observer)> _players = [];
+    private readonly List<DynamicPickup> _nearby = [];
+    private readonly HashSet<DynamicPickup> _current = [];
+    private readonly List<(Player Player, DynamicPickup Item, bool In)> _events = [];
 
     public DynamicPickupStreamer(IEntityManager entityManager, IWorldService worldService, IEventDispatcher eventDispatcher,
         IOptions<StreamingOptions> streamingOptions, IOptions<DynamicPickupOptions> options, IPickupCapacity capacity)
@@ -51,33 +61,45 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
     {
         base.Update();
 
-        foreach (var (item, pickup) in StreamedItems.ToArray())
+        // Event handlers can change the observers, so work with a copy.
+        _players.Clear();
+        foreach (var (player, observer) in Observers)
         {
-            // An event handler for an earlier pickup may have destroyed this one.
-            if (_viewers.TryGetValue(item, out var viewers))
+            _players.Add((player, observer));
+        }
+
+        UpdateHidden();
+        UpdateSeeing();
+
+        // Raised afterwards, as handlers can change or destroy items.
+        foreach (var (player, item, streamIn) in _events)
+        {
+            if (streamIn)
             {
-                UpdateViewers(item, pickup, viewers);
+                RaiseStreamIn(item, player);
+            }
+            else
+            {
+                RaiseStreamOut(item, player);
             }
         }
+
+        _events.Clear();
     }
 
     public override void RemovePlayer(Player player)
     {
         base.RemovePlayer(player);
-
-        foreach (var viewers in _viewers.Values)
-        {
-            viewers.Seeing.Remove(player);
-        }
+        _seeing.Remove(player);
     }
 
     public override void ForgetPlayer(Player player)
     {
         base.ForgetPlayer(player);
 
-        foreach (var viewers in _viewers.Values)
+        foreach (var hidden in _hidden.Values)
         {
-            viewers.Hidden.Remove(player);
+            hidden.Remove(player);
         }
     }
 
@@ -92,8 +114,8 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
     protected override Pickup StreamIn(DynamicPickup item)
     {
         var pickup = _worldService.CreatePickup(item.Model, item.SpawnType, item.Position, item.VirtualWorld);
-        var viewers = new Viewers();
-        _viewers[item] = viewers;
+        var hidden = new HashSet<Player>();
+        _hidden[item] = hidden;
 
         // Hide it right away, before open.mp shows it to players which may not see it.
         foreach (var (player, observer) in Observers)
@@ -101,7 +123,7 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
             if (!IsAvailable(item, player, observer))
             {
                 pickup.SetHiddenForPlayer(player, true);
-                viewers.Hidden.Add(player);
+                hidden.Add(player);
             }
         }
 
@@ -110,7 +132,7 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
 
     protected override void StreamOut(DynamicPickup item, Pickup handle)
     {
-        _viewers.Remove(item);
+        _hidden.Remove(item);
 
         if (handle.IsComponentAlive)
         {
@@ -142,41 +164,79 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
         }
     }
 
-    private void UpdateViewers(DynamicPickup item, Pickup pickup, Viewers viewers)
+    // Only a pickup which is restricted can be hidden from a player; the server handles the virtual world.
+    private void UpdateHidden()
     {
-        foreach (var (player, observer) in Observers.ToArray())
+        foreach (var (item, pickup) in StreamedItems)
         {
-            var available = IsAvailable(item, player, observer);
-            if (available ? viewers.Hidden.Remove(player) : viewers.Hidden.Add(player))
-            {
-                pickup.SetHiddenForPlayer(player, !available);
-            }
+            var hidden = _hidden[item];
+            var restricted = !item.IsVisibleToEveryone || item.Interior != -1 || item.Filter is not null;
 
-            var wasSeeing = viewers.Seeing.Contains(player);
-            var sees = available &&
-                       observer.DistanceTo(item.Position) <= item.StreamDistance + (wasSeeing ? StreamOutMargin : 0);
-
-            if (sees == wasSeeing)
+            if (!restricted)
             {
+                if (hidden.Count > 0)
+                {
+                    foreach (var player in hidden)
+                    {
+                        pickup.SetHiddenForPlayer(player, false);
+                    }
+
+                    hidden.Clear();
+                }
+
                 continue;
             }
 
-            if (sees)
+            foreach (var (player, observer) in _players)
             {
-                viewers.Seeing.Add(player);
-                RaiseStreamIn(item, player);
-            }
-            else
-            {
-                viewers.Seeing.Remove(player);
-                RaiseStreamOut(item, player);
+                var available = IsAvailable(item, player, observer);
+                if (available ? hidden.Remove(player) : hidden.Add(player))
+                {
+                    pickup.SetHiddenForPlayer(player, !available);
+                }
             }
         }
     }
 
-    private sealed class Viewers
+    // Only the pickups near each player are looked at.
+    private void UpdateSeeing()
     {
-        public HashSet<Player> Hidden { get; } = [];
-        public HashSet<Player> Seeing { get; } = [];
+        foreach (var (player, observer) in _players)
+        {
+            if (!_seeing.TryGetValue(player, out var seeing))
+            {
+                _seeing[player] = seeing = [];
+            }
+
+            _nearby.Clear();
+            Index.Query(observer.ViewPosition, StreamOutMargin + observer.LookAhead.Length(), _nearby);
+
+            _current.Clear();
+            foreach (var item in _nearby)
+            {
+                var margin = seeing.Contains(item) ? StreamOutMargin : 0;
+                if (GetHandle(item) is not null && observer.DistanceTo(item.Position) <= item.StreamDistance + margin &&
+                    IsAvailable(item, player, observer))
+                {
+                    _current.Add(item);
+
+                    if (!seeing.Contains(item))
+                    {
+                        _events.Add((player, item, true));
+                    }
+                }
+            }
+
+            foreach (var item in seeing)
+            {
+                if (!_current.Contains(item))
+                {
+                    _events.Add((player, item, false));
+                }
+            }
+
+            seeing.Clear();
+            seeing.UnionWith(_current);
+        }
     }
 }
