@@ -95,7 +95,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <inheritdoc />
-    public void ForgetPlayer(Player player)
+    public virtual void ForgetPlayer(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
 
@@ -201,6 +201,15 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
                 OnStreamedIn(item);
             }
         }
+    }
+
+    /// <summary>
+    /// Determines whether a player may see an item, apart from the distance.
+    /// </summary>
+    protected bool IsAvailable(TItem item, Player player, in StreamObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.IsAvailableTo(player, observer);
     }
 
     /// <summary>

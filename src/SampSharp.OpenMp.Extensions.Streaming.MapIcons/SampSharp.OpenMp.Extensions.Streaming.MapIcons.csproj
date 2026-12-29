@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Streamed map icons for SampSharp.</Description>
+    <RootNamespace>SampSharp.Entities.SAMP.Streaming</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../SampSharp.OpenMp.Extensions.Streaming/SampSharp.OpenMp.Extensions.Streaming.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SampSharp.OpenMp.Extensions.Streaming.MapIcons.Tests" />
+  </ItemGroup>
+
+</Project>

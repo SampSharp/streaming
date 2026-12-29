@@ -9,6 +9,10 @@ the streamer plugin. Define more objects and actors than the game allows: player
 | `SampSharp.OpenMp.Extensions.Streaming.Objects` | Dynamic objects (per player), with materials and movement |
 | `SampSharp.OpenMp.Extensions.Streaming.Actors` | Dynamic actors (shared by all players) |
 | `SampSharp.OpenMp.Extensions.Streaming.Areas` | Areas with enter and leave events |
+| `SampSharp.OpenMp.Extensions.Streaming.Pickups` | Dynamic pickups (shared, hidden per player) |
+| `SampSharp.OpenMp.Extensions.Streaming.TextLabels` | Dynamic 3D text labels (per player) |
+| `SampSharp.OpenMp.Extensions.Streaming.Checkpoints` | Dynamic checkpoints and race checkpoints |
+| `SampSharp.OpenMp.Extensions.Streaming.MapIcons` | Dynamic map icons |
 
 ```cs
 public void Initialize(IStartupContext context)
@@ -16,7 +20,11 @@ public void Initialize(IStartupContext context)
     context.UseEntities()
         .UseDynamicObjects()
         .UseDynamicActors()
-        .UseDynamicAreas();
+        .UseDynamicAreas()
+        .UseDynamicPickups()
+        .UseDynamicTextLabels()
+        .UseDynamicCheckpoints()
+        .UseDynamicMapIcons();
 }
 ```
 
@@ -34,7 +42,7 @@ Every streamed item is a component on its own entity, so it takes components, pa
 
 ## Who sees an item
 
-Objects and areas are visible to every player by default, including players which connect later. `HideForAll()` with
+Every item except an actor is visible to every player by default, including players which connect later. `HideForAll()` with
 `ShowFor(player)` shows one to chosen players, `HideFor(player)` excludes one player and `ShowForAll()` resets this. A
 change applies from the next update of the player. `Filter` adds a condition of your own.
 
@@ -55,7 +63,7 @@ radius, whatever the stream distance of the dynamic actor is.
 
 ## Events
 
-`OnDynamicStreamIn(item, Player)` and `OnDynamicStreamOut(item, Player)` are raised for objects and actors. Ask for
+`OnDynamicStreamIn(item, Player)` and `OnDynamicStreamOut(item, Player)` are raised for every item except an area. Ask for
 `StreamedComponent` to receive all of them, or for `DynamicObject` or `DynamicActor` to receive one type. Areas raise
 `OnPlayerEnterDynamicArea` and `OnPlayerLeaveDynamicArea` instead. Destroying an item or a player disconnecting raises
 neither.

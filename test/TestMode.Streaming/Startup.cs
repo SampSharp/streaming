@@ -16,7 +16,11 @@ public class Startup : IEcsStartup
             // A low limit, so the limit and the priority are easy to see.
             .UseDynamicObjects(o => o.MaxStreamedPerPlayer = 300)
             .UseDynamicActors()
-            .UseDynamicAreas();
+            .UseDynamicAreas()
+            .UseDynamicPickups()
+            .UseDynamicTextLabels()
+            .UseDynamicCheckpoints()
+            .UseDynamicMapIcons();
     }
 
     public void ConfigureServices(IServiceCollection services, IConfiguration configuration)

@@ -12,6 +12,10 @@
     <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Objects/SampSharp.OpenMp.Extensions.Streaming.Objects.csproj" />
     <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Actors/SampSharp.OpenMp.Extensions.Streaming.Actors.csproj" />
     <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Areas/SampSharp.OpenMp.Extensions.Streaming.Areas.csproj" />
+    <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.MapIcons/SampSharp.OpenMp.Extensions.Streaming.MapIcons.csproj" />
+    <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Checkpoints/SampSharp.OpenMp.Extensions.Streaming.Checkpoints.csproj" />
+    <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.TextLabels/SampSharp.OpenMp.Extensions.Streaming.TextLabels.csproj" />
+    <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Pickups/SampSharp.OpenMp.Extensions.Streaming.Pickups.csproj" />
   </ItemGroup>
 
 </Project>
