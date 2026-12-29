@@ -1,0 +1,75 @@
+using System.Numerics;
+
+namespace SampSharp.Entities.SAMP.Streaming.Tests;
+
+internal sealed class TestItem(Vector3 position, float streamDistance) : StreamedComponent(position, streamDistance)
+{
+    public void Touch() => NotifyChanged(StreamedProperty.Appearance);
+}
+
+internal sealed class TestPlayerLayer(StreamingOptions options) : PlayerStreamLayer<TestItem, string>(options)
+{
+    public int Max { get; set; } = int.MaxValue;
+    public List<string> Log { get; } = [];
+    public Action<Player, TestItem>? StreamedInCallback { get; set; }
+    public bool FailStreamIn { get; set; }
+    public StreamIndex<TestItem> Items => Index;
+
+    protected override int MaxStreamed => Max;
+
+    public TestItem Add(IEntityManager entityManager, float x, float distance = 100)
+    {
+        var item = new TestItem(new Vector3(x, 0, 0), distance);
+        entityManager.AddComponent(EntityId.NewEntityId(), item);
+        Index.Add(item);
+        return item;
+    }
+
+    protected override string? StreamIn(Player player, TestItem item)
+    {
+        if (FailStreamIn)
+        {
+            return null;
+        }
+
+        Log.Add($"in {item.Position.X}");
+        return "handle";
+    }
+
+    protected override void StreamOut(Player player, TestItem item, string handle)
+    {
+        Log.Add($"out {item.Position.X}");
+    }
+
+    protected override void OnStreamedIn(Player player, TestItem item)
+    {
+        StreamedInCallback?.Invoke(player, item);
+    }
+}
+
+internal sealed class TestGlobalLayer(StreamingOptions options) : GlobalStreamLayer<TestItem, string>(options)
+{
+    public int Max { get; set; } = int.MaxValue;
+    public List<TestItem> Streamed { get; } = [];
+
+    protected override int MaxStreamed => Max;
+
+    public TestItem Add(IEntityManager entityManager, float x, float distance = 100)
+    {
+        var item = new TestItem(new Vector3(x, 0, 0), distance);
+        entityManager.AddComponent(EntityId.NewEntityId(), item);
+        Index.Add(item);
+        return item;
+    }
+
+    protected override string StreamIn(TestItem item)
+    {
+        Streamed.Add(item);
+        return "handle";
+    }
+
+    protected override void StreamOut(TestItem item, string handle)
+    {
+        Streamed.Remove(item);
+    }
+}

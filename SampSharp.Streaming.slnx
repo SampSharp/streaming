@@ -1,0 +1,24 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path="AGENTS.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="LICENSE" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/SampSharp.OpenMp.Extensions.Streaming/SampSharp.OpenMp.Extensions.Streaming.csproj" />
+    <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.Objects/SampSharp.OpenMp.Extensions.Streaming.Objects.csproj" />
+    <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.Actors/SampSharp.OpenMp.Extensions.Streaming.Actors.csproj" />
+    <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.Areas/SampSharp.OpenMp.Extensions.Streaming.Areas.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Tests/SampSharp.OpenMp.Extensions.Streaming.Tests.csproj" />
+    <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Objects.Tests/SampSharp.OpenMp.Extensions.Streaming.Objects.Tests.csproj" />
+    <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Actors.Tests/SampSharp.OpenMp.Extensions.Streaming.Actors.Tests.csproj" />
+    <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Areas.Tests/SampSharp.OpenMp.Extensions.Streaming.Areas.Tests.csproj" />
+    <Project Path="test/TestMode.Streaming/TestMode.Streaming.csproj" />
+  </Folder>
+</Solution>

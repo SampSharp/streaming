@@ -1,0 +1,120 @@
+using System.Numerics;
+using Microsoft.Extensions.Options;
+using SampSharp.OpenMp.Core.Api;
+
+namespace SampSharp.Entities.SAMP.Streaming;
+
+internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Actor>, IDynamicActorService
+{
+    private readonly IEntityManager _entityManager;
+    private readonly IEventDispatcher _eventDispatcher;
+    private readonly DynamicActorOptions _options;
+    private readonly IWorldService _worldService;
+
+    public DynamicActorStreamer(IEntityManager entityManager, IWorldService worldService, IEventDispatcher eventDispatcher,
+        IOptions<StreamingOptions> streamingOptions, IOptions<DynamicActorOptions> options) : base(streamingOptions.Value)
+    {
+        _entityManager = entityManager;
+        _worldService = worldService;
+        _eventDispatcher = eventDispatcher;
+        _options = options.Value;
+    }
+
+    protected override int MaxStreamed => _options.MaxStreamed;
+
+    public DynamicActor CreateActor(int skin, Vector3 position, float angle, float? streamDistance = null, int virtualWorld = 0,
+        int interior = -1, EntityId parent = default)
+    {
+        var component = new DynamicActor(skin, position, angle, streamDistance ?? _options.DefaultStreamDistance)
+        {
+            VirtualWorld = virtualWorld,
+            Interior = interior
+        };
+
+        _entityManager.AddComponent(EntityId.NewEntityId(), parent, component);
+        Index.Add(component);
+        return component;
+    }
+
+    public Actor? GetActor(DynamicActor dynamicActor)
+    {
+        return GetHandle(dynamicActor);
+    }
+
+    public void OnDamage(Player player, Actor actor, float amount, uint weapon, BodyPart part)
+    {
+        if (FindItem(x => ReferenceEquals(x, actor)) is { } item)
+        {
+            _eventDispatcher.Invoke("OnPlayerGiveDamageDynamicActor", player.Entity, item.Entity, amount, weapon, part);
+        }
+    }
+
+    protected override Actor StreamIn(DynamicActor item)
+    {
+        var actor = _worldService.CreateActor(item.Skin, item.Position, item.Angle);
+        actor.VirtualWorld = item.VirtualWorld;
+        Apply(actor, item);
+        ApplyAnimation(actor, item);
+        return actor;
+    }
+
+    protected override void StreamOut(DynamicActor item, Actor handle)
+    {
+        if (handle.IsComponentAlive)
+        {
+            handle.Destroy();
+        }
+    }
+
+    protected override void OnStreamedIn(DynamicActor item)
+    {
+        _eventDispatcher.Invoke("OnDynamicActorStreamIn", item.Entity);
+    }
+
+    protected override void OnItemChanged(DynamicActor item, StreamedProperty property)
+    {
+        if (GetHandle(item) is not { } actor)
+        {
+            return;
+        }
+
+        switch (property)
+        {
+            case StreamedProperty.Position:
+                actor.Position = item.Position;
+                break;
+            case StreamedProperty.VirtualWorld:
+                actor.VirtualWorld = item.VirtualWorld;
+                break;
+            case StreamedProperty.Rotation:
+                actor.Angle = item.Angle;
+                break;
+            case StreamedProperty.Appearance:
+                Apply(actor, item);
+                break;
+            case StreamedProperty.Movement:
+                actor.ClearAnimations();
+                ApplyAnimation(actor, item);
+                break;
+        }
+    }
+
+    private static void Apply(Actor actor, DynamicActor item)
+    {
+        if (actor.Skin != item.Skin)
+        {
+            actor.Skin = item.Skin;
+        }
+
+        actor.Health = item.Health;
+        actor.IsInvulnerable = item.IsInvulnerable;
+    }
+
+    private static void ApplyAnimation(Actor actor, DynamicActor item)
+    {
+        if (item.Animation is { } a)
+        {
+            actor.ApplyAnimation(a.Library, a.Name, a.Delta, a.Loop, a.LockX, a.LockY, a.Freeze, a.Time);
+        }
+    }
+}

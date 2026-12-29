@@ -1,0 +1,47 @@
+# SampSharp streaming extensions
+
+Streaming for [SampSharp](https://github.com/ikkentim/SampSharp) game modes on open.mp, written in C#. It does not use
+the streamer plugin. Define more objects and actors than the game allows: players only get what is near them.
+
+| Package | Contents |
+|---|---|
+| `SampSharp.OpenMp.Extensions.Streaming` | Loose quadtree, stream-in and stream-out by distance, limit and priority, update scheduling |
+| `SampSharp.OpenMp.Extensions.Streaming.Objects` | Dynamic objects (per player), with materials and movement |
+| `SampSharp.OpenMp.Extensions.Streaming.Actors` | Dynamic actors (shared by all players) |
+| `SampSharp.OpenMp.Extensions.Streaming.Areas` | Areas with enter and leave events |
+
+```cs
+public void Initialize(IStartupContext context)
+{
+    context.UseEntities()
+        .UseDynamicObjects()
+        .UseDynamicActors()
+        .UseDynamicAreas();
+}
+```
+
+Every streamed item is a component on its own entity, so it takes components, parents and `Destroy()` like any other.
+
+## How streaming works
+
+- Every player is updated once per `StreamingOptions.UpdateInterval` (200 ms), spread over the server ticks.
+  `IStreamingService.Update(player)` updates one immediately, for example after a teleport.
+- An item is in range within its `StreamDistance` in the same virtual world and interior (-1 is every one). Once
+  streamed in, it stays until it is `StreamOutMargin` further away.
+- When more is in range than the limit (`MaxStreamedPerPlayer`, `MaxStreamed`), a higher `Priority` wins, then the
+  shortest distance. `Filter` excludes items per player.
+- Spectating players stream around their camera; areas are tested at the player position.
+
+## Test mode
+
+Join `127.0.0.1:7777` after starting the server, then type `/scenarios`.
+
+```
+dotnet run --project test/TestMode.Streaming
+```
+
+Add `-p:OpenMpPort=7778` when the port is taken.
+
+## Building
+
+.NET SDK 10 or later. `build.cmd` (Windows) and `build.sh` (Linux) take `build`, `test`, `publish` and `clean`.

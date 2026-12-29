@@ -1,0 +1,114 @@
+using Microsoft.Extensions.Options;
+
+namespace SampSharp.Entities.SAMP.Streaming;
+
+internal sealed class StreamingSystem : ITickingSystem, IStreamingService
+{
+    private readonly IEntityManager _entityManager;
+    private readonly IStreamLayer[] _layers;
+    private readonly StreamingOptions _options;
+    private readonly TimeProvider _timeProvider;
+    private long _cycleStart;
+    private Player[]? _players;
+    private int _next;
+
+    public StreamingSystem(IEntityManager entityManager, IEnumerable<IStreamLayer> layers, IOptions<StreamingOptions> options,
+        TimeProvider timeProvider)
+    {
+        _entityManager = entityManager;
+        _layers = layers.ToArray();
+        _options = options.Value;
+        _timeProvider = timeProvider;
+    }
+
+    public void Tick()
+    {
+        if (_players is null)
+        {
+            StartCycle();
+        }
+
+        var progress = _options.UpdateInterval > TimeSpan.Zero
+            ? _timeProvider.GetElapsedTime(_cycleStart) / _options.UpdateInterval
+            : 1;
+
+        var players = _players!;
+        var target = progress >= 1 ? players.Length : (int)Math.Ceiling(progress * players.Length);
+
+        while (_next < target)
+        {
+            Update(players[_next++]);
+        }
+
+        if (progress >= 1)
+        {
+            foreach (var layer in _layers)
+            {
+                layer.Update();
+            }
+
+            StartCycle();
+        }
+    }
+
+    public void Update(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        // The player may have disconnected since the cycle started.
+        if (!player.IsComponentAlive || player.IsDestroying)
+        {
+            return;
+        }
+
+        if (player.State == PlayerState.None || player.IsNpc)
+        {
+            Remove(player);
+            return;
+        }
+
+        var observer = StreamObserver.FromPlayer(player);
+        foreach (var layer in _layers)
+        {
+            layer.UpdatePlayer(player, observer);
+        }
+    }
+
+    [Event]
+    public void OnPlayerDisconnect(Player player, DisconnectReason reason)
+    {
+        Remove(player);
+
+        // Don't update the player again in this cycle.
+        if (_players is not null)
+        {
+            var index = Array.IndexOf(_players, player, _next);
+            if (index >= 0)
+            {
+                (_players[index], _players[_next]) = (_players[_next], _players[index]);
+                _next++;
+            }
+        }
+    }
+
+    [Event]
+    public void OnPlayerInteriorChange(Player player, uint newInterior, uint oldInterior)
+    {
+        Update(player);
+    }
+
+    private void Remove(Player player)
+    {
+        foreach (var layer in _layers)
+        {
+            layer.RemovePlayer(player);
+        }
+    }
+
+    private void StartCycle()
+    {
+        _players = _entityManager.GetComponents<Player>();
+        _next = 0;
+        _cycleStart = _timeProvider.GetTimestamp();
+    }
+}

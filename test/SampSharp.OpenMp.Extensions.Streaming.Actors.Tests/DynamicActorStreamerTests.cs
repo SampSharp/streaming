@@ -1,0 +1,157 @@
+using System.Numerics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Moq;
+using SampSharp.OpenMp.Core.Api;
+
+namespace SampSharp.Entities.SAMP.Streaming.Tests;
+
+public class DynamicActorStreamerTests
+{
+    private readonly IEntityManager _entities = TestWorld.CreateEntityManager();
+    private readonly FakeEventDispatcher _events = new();
+    private readonly List<TestActor> _created = [];
+    private readonly DynamicActorStreamer _streamer;
+    private readonly TestPlayer _player;
+
+    public DynamicActorStreamerTests()
+    {
+        var world = new Mock<IWorldService>();
+        world.Setup(x => x.CreateActor(It.IsAny<int>(), It.IsAny<Vector3>(), It.IsAny<float>(), It.IsAny<EntityId>()))
+            .Returns((int skin, Vector3 position, float angle, EntityId _) =>
+            {
+                var actor = new TestActor { Skin = skin, Position = position, Angle = angle };
+                _entities.AddComponent(EntityId.NewEntityId(), actor);
+                _created.Add(actor);
+                return actor;
+            });
+
+        _streamer = new DynamicActorStreamer(_entities, world.Object, _events, Options.Create(new StreamingOptions()),
+            Options.Create(new DynamicActorOptions()));
+        _player = _entities.AddPlayer();
+    }
+
+    private void Update(params TestPlayer[] players)
+    {
+        foreach (var player in players.Length > 0 ? players : [_player])
+        {
+            _streamer.UpdatePlayer(player, StreamObserver.FromPlayer(player));
+        }
+
+        _streamer.Update();
+    }
+
+    [Fact]
+    public void Update_should_create_one_actor_for_all_players()
+    {
+        var item = _streamer.CreateActor(71, new Vector3(1, 2, 3), 90, virtualWorld: 0);
+        item.ApplyAnimation("PED", "IDLE", 4.1f, true, false, false, false, TimeSpan.Zero);
+
+        Update(_player, _entities.AddPlayer());
+
+        var actor = _created.ShouldHaveSingleItem();
+        actor.Skin.ShouldBe(71);
+        actor.Angle.ShouldBe(90);
+        actor.Health.ShouldBe(100);
+        actor.IsInvulnerable.ShouldBeTrue();
+        actor.Animations.ShouldBe(["IDLE"]);
+        _streamer.GetActor(item).ShouldBeSameAs(actor);
+    }
+
+    [Fact]
+    public void Update_should_destroy_the_actor_when_nobody_is_near_and_recreate_it()
+    {
+        var item = _streamer.CreateActor(71, Vector3.Zero, 0);
+        Update();
+        _player.Position = new Vector3(1000, 0, 0);
+        Update();
+
+        _created[0].IsComponentAlive.ShouldBeFalse();
+        _streamer.GetActor(item).ShouldBeNull();
+
+        item.Health = 50;
+        _player.Position = Vector3.Zero;
+        Update();
+
+        _created[1].Health.ShouldBe(50);
+    }
+
+    [Fact]
+    public void Changes_should_be_applied_to_the_existing_actor()
+    {
+        var item = _streamer.CreateActor(71, Vector3.Zero, 0);
+        Update();
+
+        item.Skin = 72;
+        item.Angle = 45;
+        item.Position = new Vector3(1, 0, 0);
+        item.VirtualWorld = 3;
+        item.IsInvulnerable = false;
+
+        var actor = _created.ShouldHaveSingleItem();
+        actor.Skin.ShouldBe(72);
+        actor.Angle.ShouldBe(45);
+        actor.Position.ShouldBe(new Vector3(1, 0, 0));
+        actor.VirtualWorld.ShouldBe(3);
+        actor.IsInvulnerable.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void VirtualWorld_should_not_allow_every_world()
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => _streamer.CreateActor(71, Vector3.Zero, 0, virtualWorld: -1));
+    }
+
+    [Fact]
+    public void OnDamage_should_raise_an_event_for_dynamic_actors_only()
+    {
+        var item = _streamer.CreateActor(71, Vector3.Zero, 0);
+        Update();
+        var other = new TestActor();
+        _entities.AddComponent(EntityId.NewEntityId(), other);
+
+        _streamer.OnDamage(_player, other, 5, 24, BodyPart.Head);
+        _streamer.OnDamage(_player, _created[0], 5, 24, BodyPart.Head);
+
+        var raised = _events.Events.Where(x => x.Name == "OnPlayerGiveDamageDynamicActor").ShouldHaveSingleItem();
+        raised.Arguments.ShouldBe([_player.Entity, item.Entity, 5f, 24u, BodyPart.Head]);
+    }
+
+    [Fact]
+    public void AddDynamicActors_should_register_the_service_and_the_system_once()
+    {
+        var services = new ServiceCollection().AddDynamicActors().AddDynamicActors();
+
+        services.Count(x => x.ServiceType == typeof(DynamicActorSystem)).ShouldBe(1);
+
+        using var provider = services
+            .AddSingleton(_entities)
+            .AddSingleton(Mock.Of<IWorldService>())
+            .AddSingleton<IEventDispatcher>(_events)
+            .BuildServiceProvider();
+
+        provider.GetServices<IStreamLayer>().Single().ShouldBeSameAs(provider.GetRequiredService<IDynamicActorService>());
+    }
+
+    private sealed class TestActor() : Actor(default, default)
+    {
+        private Vector3 _position;
+
+        public List<string> Animations { get; } = [];
+        public override Vector3 Position { get => _position; set => _position = value; }
+        public override int VirtualWorld { get; set; }
+        public override float Angle { get; set; }
+        public override int Skin { get; set; }
+        public override float Health { get; set; }
+        public override bool IsInvulnerable { get; set; }
+
+        public override void ApplyAnimation(string library, string name, float fDelta, bool loop, bool lockX, bool lockY,
+            bool freeze, TimeSpan time) => Animations.Add(name);
+
+        public override void ClearAnimations() => Animations.Clear();
+
+        protected override void OnDestroyComponent()
+        {
+        }
+    }
+}

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Streaming base for SampSharp: spatial index, distance and limit based stream-in and stream-out.</Description>
+    <RootNamespace>SampSharp.Entities.SAMP.Streaming</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SampSharp.OpenMp.Entities" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SampSharp.OpenMp.Extensions.Streaming.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SampSharp.Sdk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Objects/SampSharp.OpenMp.Extensions.Streaming.Objects.csproj" />
+    <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Actors/SampSharp.OpenMp.Extensions.Streaming.Actors.csproj" />
+    <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Areas/SampSharp.OpenMp.Extensions.Streaming.Areas.csproj" />
+  </ItemGroup>
+
+</Project>
