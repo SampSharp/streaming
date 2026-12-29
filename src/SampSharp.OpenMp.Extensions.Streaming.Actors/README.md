@@ -9,5 +9,7 @@ context.UseEntities().UseDynamicActors();
 var guard = actors.CreateActor(71, new Vector3(0, 0, 3), angle: 90);
 ```
 
-Events: `OnDynamicActorStreamIn(DynamicActor)`,
-`OnPlayerGiveDamageDynamicActor(Player, DynamicActor, float amount, uint weapon, BodyPart part)`.
+An actor cannot be shown to or hidden from a single player: open.mp has actors only for all players at once.
+
+Events: `OnPlayerGiveDamageDynamicActor(Player, DynamicActor, float amount, uint weapon, BodyPart part)`, and
+`OnDynamicStreamIn` and `OnDynamicStreamOut` with a `DynamicActor` and a `Player`.

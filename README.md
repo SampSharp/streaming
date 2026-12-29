@@ -32,6 +32,24 @@ Every streamed item is a component on its own entity, so it takes components, pa
   shortest distance. `Filter` excludes items per player.
 - Spectating players stream around their camera; areas are tested at the player position.
 
+## Who sees an item
+
+Objects and areas are visible to every player by default, including players which connect later. `HideForAll()` with
+`ShowFor(player)` shows one to chosen players, `HideFor(player)` excludes one player and `ShowForAll()` resets this. A
+change applies from the next update of the player. `Filter` adds a condition of your own.
+
+Actors are always visible to every player in their virtual world, because open.mp only has actors for all players at
+once; `ShowFor`, `HideFor` and `HideForAll` throw for them (see
+[issue 9](https://github.com/SampSharp/streaming/issues/9)). The server also only shows an actor within its own stream
+radius, whatever the stream distance of the dynamic actor is.
+
+## Events
+
+`OnDynamicStreamIn(item, Player)` and `OnDynamicStreamOut(item, Player)` are raised for objects and actors. Ask for
+`StreamedComponent` to receive all of them, or for `DynamicObject` or `DynamicActor` to receive one type. Areas raise
+`OnPlayerEnterDynamicArea` and `OnPlayerLeaveDynamicArea` instead. Destroying an item or a player disconnecting raises
+neither.
+
 ## Test mode
 
 Join `127.0.0.1:7777` after starting the server, then type `/scenarios`.

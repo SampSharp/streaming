@@ -28,6 +28,7 @@ public class LobbySystem : ISystem
         player.SendClientMessage("/gate - a gate which an area opens; the sign has a material text");
         player.SendClientMessage("/actors - animated actors; shoot them");
         player.SendClientMessage("/areas - circle, sphere, rectangle and polygon with enter and leave messages");
+        player.SendClientMessage("/mine - a box only you can see; /barrier - hide or show the barrier north of the lobby for yourself");
         player.SendClientMessage("/world <id> - change virtual world; the objects at the gate are in world 0");
         player.SendClientMessage("/stats - toggle a counter of what is streamed in");
     }

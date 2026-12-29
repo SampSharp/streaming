@@ -13,14 +13,19 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
 {
     private readonly Dictionary<Player, Dictionary<TItem, THandle>> _players = [];
     private readonly HashSet<Player> _updating = [];
+    private readonly IEventDispatcher _eventDispatcher;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PlayerStreamLayer{TItem,THandle}" /> class.
     /// </summary>
     /// <param name="options">The streaming options.</param>
-    protected PlayerStreamLayer(StreamingOptions options)
+    /// <param name="eventDispatcher">The dispatcher of the stream events.</param>
+    protected PlayerStreamLayer(StreamingOptions options, IEventDispatcher eventDispatcher)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(eventDispatcher);
+
+        _eventDispatcher = eventDispatcher;
 
         StreamOutMargin = options.StreamOutMargin;
         Index = new StreamIndex<TItem>(options);
@@ -105,6 +110,17 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
 
             // A running update of this player must not stream these out again.
             streamed.Clear();
+        }
+    }
+
+    /// <inheritdoc />
+    public void ForgetPlayer(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        foreach (var item in Index.Items)
+        {
+            item.Forget(player);
         }
     }
 
@@ -198,17 +214,20 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     protected abstract void StreamOut(Player player, TItem item, THandle handle);
 
     /// <summary>
-    /// Called after an item was streamed in.
+    /// Called after an item was streamed in. Raises <c>OnDynamicStreamIn(StreamedComponent, Player)</c>.
     /// </summary>
     protected virtual void OnStreamedIn(Player player, TItem item)
     {
+        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamIn, item, player);
     }
 
     /// <summary>
-    /// Called after an item was streamed out because it went out of range.
+    /// Called after an item was streamed out because it went out of range or became unavailable. Raises
+    /// <c>OnDynamicStreamOut(StreamedComponent, Player)</c>.
     /// </summary>
     protected virtual void OnStreamedOut(Player player, TItem item)
     {
+        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamOut, item, player);
     }
 
     /// <summary>

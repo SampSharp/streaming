@@ -6,8 +6,8 @@ namespace SampSharp.Entities.SAMP.Streaming;
 /// Creates dynamic objects. Destroy an object with <see cref="Component.Destroy" /> or by destroying its entity.
 /// </summary>
 /// <remarks>
-/// Events: <c>OnDynamicObjectStreamIn(DynamicObject, Player)</c>, <c>OnDynamicObjectStreamOut(DynamicObject, Player)</c>
-/// and <c>OnDynamicObjectMoved(DynamicObject)</c>.
+/// Events: <c>OnDynamicObjectMoved(DynamicObject)</c>, and <c>OnDynamicStreamIn</c> and <c>OnDynamicStreamOut</c> with a
+/// <see cref="DynamicObject" /> and a <see cref="Player" />.
 /// </remarks>
 public interface IDynamicObjectService
 {

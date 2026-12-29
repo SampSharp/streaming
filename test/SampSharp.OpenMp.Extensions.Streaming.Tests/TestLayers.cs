@@ -7,7 +7,8 @@ internal sealed class TestItem(Vector3 position, float streamDistance) : Streame
     public void Touch() => NotifyChanged(StreamedProperty.Appearance);
 }
 
-internal sealed class TestPlayerLayer(StreamingOptions options) : PlayerStreamLayer<TestItem, string>(options)
+internal sealed class TestPlayerLayer(StreamingOptions options, IEventDispatcher? events = null)
+    : PlayerStreamLayer<TestItem, string>(options, events ?? new FakeEventDispatcher())
 {
     public int Max { get; set; } = int.MaxValue;
     public List<string> Log { get; } = [];
@@ -43,11 +44,12 @@ internal sealed class TestPlayerLayer(StreamingOptions options) : PlayerStreamLa
 
     protected override void OnStreamedIn(Player player, TestItem item)
     {
+        base.OnStreamedIn(player, item);
         StreamedInCallback?.Invoke(player, item);
     }
 }
 
-internal sealed class TestGlobalLayer(StreamingOptions options) : GlobalStreamLayer<TestItem, string>(options)
+internal sealed class TestGlobalLayer(StreamingOptions options) : GlobalStreamLayer<TestItem, string>(options, new FakeEventDispatcher())
 {
     public int Max { get; set; } = int.MaxValue;
     public List<TestItem> Streamed { get; } = [];

@@ -79,6 +79,11 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
     {
         Remove(player);
 
+        foreach (var layer in _layers)
+        {
+            layer.ForgetPlayer(player);
+        }
+
         // Don't update the player again in this cycle.
         if (_players is not null)
         {

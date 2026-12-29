@@ -9,7 +9,7 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
     private readonly IEventDispatcher _eventDispatcher;
 
     public DynamicAreaStreamer(IEntityManager entityManager, IEventDispatcher eventDispatcher, IOptions<StreamingOptions> options)
-        : base(options.Value)
+        : base(options.Value, eventDispatcher)
     {
         _entityManager = entityManager;
         _eventDispatcher = eventDispatcher;

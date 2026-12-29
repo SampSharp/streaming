@@ -15,14 +15,19 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
 {
     private readonly Dictionary<Player, StreamObserver> _observers = [];
     private readonly Dictionary<TItem, THandle> _streamed = [];
+    private readonly IEventDispatcher _eventDispatcher;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlobalStreamLayer{TItem,THandle}" /> class.
     /// </summary>
     /// <param name="options">The streaming options.</param>
-    protected GlobalStreamLayer(StreamingOptions options)
+    /// <param name="eventDispatcher">The dispatcher of the stream events.</param>
+    protected GlobalStreamLayer(StreamingOptions options, IEventDispatcher eventDispatcher)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(eventDispatcher);
+
+        _eventDispatcher = eventDispatcher;
 
         StreamOutMargin = options.StreamOutMargin;
         Index = new StreamIndex<TItem>(options);
@@ -57,6 +62,17 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     {
         ArgumentNullException.ThrowIfNull(player);
         _observers.Remove(player);
+    }
+
+    /// <inheritdoc />
+    public void ForgetPlayer(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        foreach (var item in Index.Items)
+        {
+            item.Forget(player);
+        }
     }
 
     /// <inheritdoc />
@@ -161,6 +177,23 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected virtual void OnStreamedIn(TItem item)
     {
+    }
+
+    /// <summary>
+    /// Raises <c>OnDynamicStreamIn(StreamedComponent, Player)</c>. An item of a global layer exists for all players, so
+    /// the layer decides when a player starts to see it.
+    /// </summary>
+    protected void RaiseStreamIn(TItem item, Player player)
+    {
+        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamIn, item, player);
+    }
+
+    /// <summary>
+    /// Raises <c>OnDynamicStreamOut(StreamedComponent, Player)</c>.
+    /// </summary>
+    protected void RaiseStreamOut(TItem item, Player player)
+    {
+        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamOut, item, player);
     }
 
     /// <summary>

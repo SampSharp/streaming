@@ -84,6 +84,18 @@ public class DynamicAreaStreamerTests
     }
 
     [Fact]
+    public void Hiding_an_area_from_a_player_inside_should_raise_leave()
+    {
+        var area = _streamer.CreateCircle(Vector2.Zero, 5);
+        MoveTo(0);
+
+        area.HideFor(_player);
+        MoveTo(0);
+
+        _events.Names.ShouldBe(["OnPlayerEnterDynamicArea", "OnPlayerLeaveDynamicArea"]);
+    }
+
+    [Fact]
     public void An_area_cannot_be_moved()
     {
         var area = _streamer.CreateCircle(Vector2.Zero, 5);

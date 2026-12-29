@@ -10,6 +10,10 @@ public abstract class StreamedComponent : Component
     private Vector3 _position;
     private float _streamDistance;
     private int _virtualWorld = -1;
+    private bool _visibleByDefault = true;
+
+    // The players for which the visibility differs from the default.
+    private HashSet<Player>? _exceptions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StreamedComponent" /> class.
@@ -90,6 +94,56 @@ public abstract class StreamedComponent : Component
     /// </summary>
     public Func<Player, bool>? Filter { get; set; }
 
+    /// <summary>
+    /// Gets a value indicating whether every player, also one which connects later, may see the item.
+    /// </summary>
+    public bool IsVisibleToEveryone => _visibleByDefault && _exceptions is not { Count: > 0 };
+
+    /// <summary>
+    /// Determines whether a player may see the item. Distance, virtual world and interior are not considered.
+    /// </summary>
+    public bool IsVisibleTo(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return _visibleByDefault != (_exceptions?.Contains(player) ?? false);
+    }
+
+    /// <summary>
+    /// Makes the item visible to a player. Like the other changes of visibility, this applies from the next update of
+    /// the player; see <see cref="IStreamingService.Update" />.
+    /// </summary>
+    public virtual void ShowFor(Player player)
+    {
+        SetVisibility(player, true);
+    }
+
+    /// <summary>
+    /// Hides the item from a player.
+    /// </summary>
+    public virtual void HideFor(Player player)
+    {
+        SetVisibility(player, false);
+    }
+
+    /// <summary>
+    /// Makes the item visible to every player, also to players which connect later. This is the default.
+    /// </summary>
+    public virtual void ShowForAll()
+    {
+        _visibleByDefault = true;
+        _exceptions = null;
+    }
+
+    /// <summary>
+    /// Hides the item from every player, also from players which connect later. Use <see cref="ShowFor" /> to choose
+    /// who sees it.
+    /// </summary>
+    public virtual void HideForAll()
+    {
+        _visibleByDefault = false;
+        _exceptions = null;
+    }
+
     internal IStreamIndex? Index { get; set; }
 
     /// <summary>
@@ -108,9 +162,32 @@ public abstract class StreamedComponent : Component
     internal bool IsAvailableTo(Player player, in StreamObserver observer)
     {
         return IsEnabled &&
+               IsVisibleTo(player) &&
                (VirtualWorld == -1 || VirtualWorld == observer.VirtualWorld) &&
                (Interior == -1 || Interior == observer.Interior) &&
                (Filter is null || Filter(player));
+    }
+
+    /// <summary>
+    /// Drops what is kept for a player which left the server.
+    /// </summary>
+    internal void Forget(Player player)
+    {
+        _exceptions?.Remove(player);
+    }
+
+    private void SetVisibility(Player player, bool visible)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        if (visible == _visibleByDefault)
+        {
+            _exceptions?.Remove(player);
+        }
+        else
+        {
+            (_exceptions ??= []).Add(player);
+        }
     }
 
     /// <summary>

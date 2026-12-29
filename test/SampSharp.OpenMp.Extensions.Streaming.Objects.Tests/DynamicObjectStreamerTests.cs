@@ -56,7 +56,8 @@ public class DynamicObjectStreamerTests
         Update();
 
         target.IsComponentAlive.ShouldBeFalse();
-        _events.Names.ShouldBe(["OnDynamicObjectStreamIn", "OnDynamicObjectStreamOut"]);
+        _events.Names.ShouldBe(["OnDynamicStreamIn", "OnDynamicStreamOut"]);
+        _events.Events[0].Arguments.ShouldBe([item.Entity, _player.Entity]);
     }
 
     [Fact]

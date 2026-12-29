@@ -9,4 +9,16 @@ internal sealed class DynamicActorSystem(DynamicActorStreamer streamer) : ISyste
     {
         streamer.OnDamage(player, actor, amount, weapon, part);
     }
+
+    [Event]
+    public void OnActorStreamIn(Actor actor, Player player)
+    {
+        streamer.OnNativeStreamIn(actor, player);
+    }
+
+    [Event]
+    public void OnActorStreamOut(Actor actor, Player player)
+    {
+        streamer.OnNativeStreamOut(actor, player);
+    }
 }

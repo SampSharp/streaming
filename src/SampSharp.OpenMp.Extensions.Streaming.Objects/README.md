@@ -9,6 +9,6 @@ var gate = objects.CreateObject(980, new Vector3(0, 0, 4), Vector3.Zero, streamD
 gate.Move(new Vector3(0, 0, -2), 3);
 ```
 
-Events: `OnDynamicObjectStreamIn(DynamicObject, Player)`, `OnDynamicObjectStreamOut(DynamicObject, Player)`,
-`OnDynamicObjectMoved(DynamicObject)`. Material, material text and camera collision are applied every time an object is
+Events: `OnDynamicObjectMoved(DynamicObject)`, and `OnDynamicStreamIn` and `OnDynamicStreamOut` with a `DynamicObject`
+and a `Player`. Material, material text and camera collision are applied every time an object is
 streamed in.

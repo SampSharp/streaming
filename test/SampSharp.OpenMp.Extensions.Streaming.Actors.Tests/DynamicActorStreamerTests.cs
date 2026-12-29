@@ -103,6 +103,35 @@ public class DynamicActorStreamerTests
     }
 
     [Fact]
+    public void Native_stream_events_should_raise_events_for_dynamic_actors_only()
+    {
+        var item = _streamer.CreateActor(71, Vector3.Zero, 0);
+        Update();
+        var other = new TestActor();
+        _entities.AddComponent(EntityId.NewEntityId(), other);
+
+        var system = new DynamicActorSystem(_streamer);
+        system.OnActorStreamIn(other, _player);
+        system.OnActorStreamIn(_created[0], _player);
+        system.OnActorStreamOut(_created[0], _player);
+
+        _events.Names.ShouldBe(["OnDynamicStreamIn", "OnDynamicStreamOut"]);
+        _events.Events[0].Arguments.ShouldBe([item.Entity, _player.Entity]);
+    }
+
+    [Fact]
+    public void Actors_cannot_be_shown_or_hidden_per_player()
+    {
+        var item = _streamer.CreateActor(71, Vector3.Zero, 0);
+
+        Should.Throw<NotSupportedException>(() => item.ShowFor(_player));
+        Should.Throw<NotSupportedException>(() => item.HideFor(_player));
+        Should.Throw<NotSupportedException>(() => item.HideForAll());
+        item.ShowForAll();
+        item.IsVisibleToEveryone.ShouldBeTrue();
+    }
+
+    [Fact]
     public void OnDamage_should_raise_an_event_for_dynamic_actors_only()
     {
         var item = _streamer.CreateActor(71, Vector3.Zero, 0);

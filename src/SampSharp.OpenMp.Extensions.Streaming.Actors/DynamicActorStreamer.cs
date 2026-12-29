@@ -12,7 +12,7 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
     private readonly IWorldService _worldService;
 
     public DynamicActorStreamer(IEntityManager entityManager, IWorldService worldService, IEventDispatcher eventDispatcher,
-        IOptions<StreamingOptions> streamingOptions, IOptions<DynamicActorOptions> options) : base(streamingOptions.Value)
+        IOptions<StreamingOptions> streamingOptions, IOptions<DynamicActorOptions> options) : base(streamingOptions.Value, eventDispatcher)
     {
         _entityManager = entityManager;
         _worldService = worldService;
@@ -41,6 +41,22 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
         return GetHandle(dynamicActor);
     }
 
+    public void OnNativeStreamIn(Actor actor, Player player)
+    {
+        if (FindItem(x => ReferenceEquals(x, actor)) is { } item)
+        {
+            RaiseStreamIn(item, player);
+        }
+    }
+
+    public void OnNativeStreamOut(Actor actor, Player player)
+    {
+        if (FindItem(x => ReferenceEquals(x, actor)) is { } item)
+        {
+            RaiseStreamOut(item, player);
+        }
+    }
+
     public void OnDamage(Player player, Actor actor, float amount, uint weapon, BodyPart part)
     {
         if (FindItem(x => ReferenceEquals(x, actor)) is { } item)
@@ -64,11 +80,6 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
         {
             handle.Destroy();
         }
-    }
-
-    protected override void OnStreamedIn(DynamicActor item)
-    {
-        _eventDispatcher.Invoke("OnDynamicActorStreamIn", item.Entity);
     }
 
     protected override void OnItemChanged(DynamicActor item, StreamedProperty property)

@@ -14,7 +14,7 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
 
     public DynamicObjectStreamer(IEntityManager entityManager, IWorldService worldService, IEventDispatcher eventDispatcher,
         TimeProvider timeProvider, IOptions<StreamingOptions> streamingOptions, IOptions<DynamicObjectOptions> options)
-        : base(streamingOptions.Value)
+        : base(streamingOptions.Value, eventDispatcher)
     {
         _entityManager = entityManager;
         _worldService = worldService;
@@ -89,16 +89,6 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
         {
             handle.Destroy();
         }
-    }
-
-    protected override void OnStreamedIn(Player player, DynamicObject item)
-    {
-        _eventDispatcher.Invoke("OnDynamicObjectStreamIn", item.Entity, player.Entity);
-    }
-
-    protected override void OnStreamedOut(Player player, DynamicObject item)
-    {
-        _eventDispatcher.Invoke("OnDynamicObjectStreamOut", item.Entity, player.Entity);
     }
 
     protected override void OnItemRemoved(DynamicObject item)
