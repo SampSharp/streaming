@@ -27,7 +27,7 @@ public class DynamicActorStreamerTests
             });
 
         _streamer = new DynamicActorStreamer(_entities, world.Object, _events, Options.Create(new StreamingOptions()),
-            Options.Create(new DynamicActorOptions()));
+            Options.Create(new DynamicActorOptions()), new FakeActorCapacity());
         _player = _entities.AddPlayer();
     }
 
@@ -157,6 +157,7 @@ public class DynamicActorStreamerTests
             .AddSingleton(_entities)
             .AddSingleton(Mock.Of<IWorldService>())
             .AddSingleton<IEventDispatcher>(_events)
+            .AddSingleton<IActorCapacity>(new FakeActorCapacity())
             .BuildServiceProvider();
 
         provider.GetServices<IStreamLayer>().Single().ShouldBeSameAs(provider.GetRequiredService<IDynamicActorService>());

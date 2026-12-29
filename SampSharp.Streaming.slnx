@@ -8,6 +8,9 @@
     <File Path="LICENSE" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/SampSharp.OpenMp.Extensions.Streaming.Benchmarks/SampSharp.OpenMp.Extensions.Streaming.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/SampSharp.OpenMp.Extensions.Streaming/SampSharp.OpenMp.Extensions.Streaming.csproj" />
     <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.Objects/SampSharp.OpenMp.Extensions.Streaming.Objects.csproj" />

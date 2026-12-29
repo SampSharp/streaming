@@ -9,19 +9,56 @@ namespace SampSharp.Entities.SAMP.Streaming;
 /// <param name="ViewPosition">The position from which the player sees the world.</param>
 /// <param name="VirtualWorld">The virtual world of the player.</param>
 /// <param name="Interior">The interior of the player.</param>
-public readonly record struct StreamObserver(Vector3 Position, Vector3 ViewPosition, int VirtualWorld, int Interior)
+/// <param name="LookAhead">The offset from the view position to where the player is expected to be shortly.</param>
+public readonly record struct StreamObserver(Vector3 Position, Vector3 ViewPosition, int VirtualWorld, int Interior,
+    Vector3 LookAhead = default)
 {
+    // A velocity of 1 in the game is 50 units per second.
+    private const float VelocityUnit = 50;
+
+    // The velocity is sent by the client, so it is not trusted.
+    private const float MaxLookAhead = 150;
+
     /// <summary>
     /// Takes a snapshot of a player.
     /// </summary>
     /// <param name="player">The player.</param>
-    public static StreamObserver FromPlayer(Player player)
+    /// <param name="lookAhead">How far ahead in time the position of the player is predicted.</param>
+    public static StreamObserver FromPlayer(Player player, TimeSpan lookAhead = default)
     {
         ArgumentNullException.ThrowIfNull(player);
 
         var position = player.Position;
-        var view = player.State == PlayerState.Spectating ? player.CameraPosition : position;
+        var spectating = player.State == PlayerState.Spectating;
+        var view = spectating ? player.CameraPosition : position;
 
-        return new StreamObserver(position, view, player.VirtualWorld, player.Interior);
+        var offset = Vector3.Zero;
+        if (!spectating && lookAhead > TimeSpan.Zero)
+        {
+            var velocity = player.Vehicle?.Velocity ?? player.Velocity;
+            offset = velocity * (VelocityUnit * (float)lookAhead.TotalSeconds);
+
+            var length = offset.Length();
+            if (!float.IsFinite(length))
+            {
+                offset = Vector3.Zero;
+            }
+            else if (length > MaxLookAhead)
+            {
+                offset *= MaxLookAhead / length;
+            }
+        }
+
+        return new StreamObserver(position, view, player.VirtualWorld, player.Interior, offset);
+    }
+
+    /// <summary>
+    /// Gets the distance from a point to the view position or the expected position, whichever is nearest.
+    /// </summary>
+    /// <param name="point">The point.</param>
+    public float DistanceTo(Vector3 point)
+    {
+        var distance = Vector3.Distance(ViewPosition, point);
+        return LookAhead == Vector3.Zero ? distance : Math.Min(distance, Vector3.Distance(ViewPosition + LookAhead, point));
     }
 }

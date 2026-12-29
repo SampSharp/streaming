@@ -14,7 +14,7 @@ public class DynamicObjectEventTests
         var handler = new Handler();
         var world = new Mock<IWorldService>();
         var streamer = new DynamicObjectStreamer(entities, world.Object, RealEvents.Create(entities, handler), time,
-            Options.Create(new StreamingOptions()), Options.Create(new DynamicObjectOptions()));
+            Options.Create(new StreamingOptions()), Options.Create(new DynamicObjectOptions()), new FakeObjectCapacity());
         var item = streamer.CreateObject(980, Vector3.Zero, Vector3.Zero);
 
         item.Move(Vector3.One, 1);

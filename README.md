@@ -43,6 +43,16 @@ once; `ShowFor`, `HideFor` and `HideForAll` throw for them (see
 [issue 9](https://github.com/SampSharp/streaming/issues/9)). The server also only shows an actor within its own stream
 radius, whatever the stream distance of the dynamic actor is.
 
+## Limits
+
+- When the object or actor pool of the server is full, nothing more is streamed in until there is room.
+- A layer creates at most `StreamingOptions.MaxStreamInsPerUpdate` items in one update of a player (100 by default),
+  highest priority and nearest first.
+- The position of a moving player is predicted `StreamingOptions.LookAhead` ahead (500 ms by default), so items in front
+  of a fast vehicle appear earlier.
+- `IDynamicObjectService.SetMaxStreamed(player, max)` overrides the maximum number of objects of one player.
+
+
 ## Events
 
 `OnDynamicStreamIn(item, Player)` and `OnDynamicStreamOut(item, Player)` are raised for objects and actors. Ask for

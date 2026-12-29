@@ -5,6 +5,7 @@ namespace SampSharp.Entities.SAMP.Streaming;
 
 internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, PlayerObject>, IDynamicObjectService
 {
+    private readonly IObjectCapacity _capacity;
     private readonly IEntityManager _entityManager;
     private readonly IEventDispatcher _eventDispatcher;
     private readonly DynamicObjectOptions _options;
@@ -13,7 +14,7 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
     private readonly HashSet<DynamicObject> _moving = [];
 
     public DynamicObjectStreamer(IEntityManager entityManager, IWorldService worldService, IEventDispatcher eventDispatcher,
-        TimeProvider timeProvider, IOptions<StreamingOptions> streamingOptions, IOptions<DynamicObjectOptions> options)
+        TimeProvider timeProvider, IOptions<StreamingOptions> streamingOptions, IOptions<DynamicObjectOptions> options, IObjectCapacity capacity)
         : base(streamingOptions.Value, eventDispatcher)
     {
         _entityManager = entityManager;
@@ -21,6 +22,7 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
         _eventDispatcher = eventDispatcher;
         _timeProvider = timeProvider;
         _options = options.Value;
+        _capacity = capacity;
     }
 
     protected override int MaxStreamed => _options.MaxStreamedPerPlayer;
@@ -48,6 +50,11 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
     public PlayerObject? GetPlayerObject(Player player, DynamicObject dynamicObject)
     {
         return GetHandle(player, dynamicObject);
+    }
+
+    protected override int GetFreeSlots(Player player)
+    {
+        return _capacity.GetFreeSlots(player);
     }
 
     public override void Update()

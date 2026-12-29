@@ -67,7 +67,7 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
             return;
         }
 
-        var observer = StreamObserver.FromPlayer(player);
+        var observer = StreamObserver.FromPlayer(player, _options.LookAhead);
         foreach (var layer in _layers)
         {
             layer.UpdatePlayer(player, observer);

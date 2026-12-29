@@ -21,7 +21,7 @@ public class DynamicActorEventTests
                 return actor;
             });
         var streamer = new DynamicActorStreamer(entities, world.Object, events, Options.Create(new StreamingOptions()),
-            Options.Create(new DynamicActorOptions()));
+            Options.Create(new DynamicActorOptions()), new FakeActorCapacity());
         var item = streamer.CreateActor(71, Vector3.Zero, 0);
         var player = entities.AddPlayer();
         streamer.UpdatePlayer(player, StreamObserver.FromPlayer(player));

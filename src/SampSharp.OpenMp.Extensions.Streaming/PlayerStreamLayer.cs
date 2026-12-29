@@ -14,6 +14,12 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     private readonly Dictionary<Player, Dictionary<TItem, THandle>> _players = [];
     private readonly HashSet<Player> _updating = [];
     private readonly IEventDispatcher _eventDispatcher;
+    private readonly Dictionary<Player, int> _maxStreamed = [];
+    private readonly Dictionary<Player, TItem> _pinned = [];
+    private readonly int _maxStreamInsPerUpdate;
+
+    // Reused between updates. An event handler can update another player, so there may be more than one.
+    private readonly Stack<Buffers> _buffers = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PlayerStreamLayer{TItem,THandle}" /> class.
@@ -28,6 +34,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         _eventDispatcher = eventDispatcher;
 
         StreamOutMargin = options.StreamOutMargin;
+        _maxStreamInsPerUpdate = Math.Max(1, options.MaxStreamInsPerUpdate);
         Index = new StreamIndex<TItem>(options);
         Index.Removed += OnItemRemoved;
         Index.Changed += OnItemChanged;
@@ -48,6 +55,41 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected virtual int MaxStreamed => int.MaxValue;
 
+    /// <summary>
+    /// Gets the maximum number of items which are created in one update of a player.
+    /// </summary>
+    protected virtual int MaxStreamInsPerUpdate => _maxStreamInsPerUpdate;
+
+    /// <summary>
+    /// Gets the maximum number of items which are streamed in for a player.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    public int GetMaxStreamed(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return _maxStreamed.TryGetValue(player, out var max) ? max : MaxStreamed;
+    }
+
+    /// <summary>
+    /// Overrides the maximum number of items which are streamed in for a player, until the player disconnects.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    /// <param name="max">The maximum, or <see langword="null" /> for the default.</param>
+    public void SetMaxStreamed(Player player, int? max)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        if (max is { } value)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value, nameof(max));
+            _maxStreamed[player] = value;
+        }
+        else
+        {
+            _maxStreamed.Remove(player);
+        }
+    }
+
     /// <inheritdoc />
     public void UpdatePlayer(Player player, in StreamObserver observer)
     {
@@ -59,6 +101,8 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
             return;
         }
 
+        var buffers = _buffers.Count > 0 ? _buffers.Pop() : new Buffers();
+
         try
         {
             if (!_players.TryGetValue(player, out var streamed))
@@ -66,32 +110,14 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
                 _players[player] = streamed = [];
             }
 
-            var selected = Select(player, observer, streamed);
-
-            var leaving = streamed.Keys.Where(item => !selected.Contains(item)).ToArray();
-            foreach (var item in leaving)
-            {
-                Remove(player, streamed, item);
-            }
-
-            foreach (var item in selected)
-            {
-                // An earlier event handler may have destroyed the item or removed the player.
-                if (streamed.ContainsKey(item) || !Index.Contains(item) || !IsTracked(player, streamed))
-                {
-                    continue;
-                }
-
-                var handle = StreamIn(player, item);
-                if (handle is not null)
-                {
-                    streamed[item] = handle;
-                    OnStreamedIn(player, item);
-                }
-            }
+            Select(player, observer, streamed, buffers);
+            StreamOutLeaving(player, streamed, buffers);
+            StreamInPending(player, streamed, buffers);
         }
         finally
         {
+            buffers.Clear();
+            _buffers.Push(buffers);
             _updating.Remove(player);
         }
     }
@@ -100,6 +126,8 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     public virtual void RemovePlayer(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
+
+        _pinned.Remove(player);
 
         if (_players.Remove(player, out var streamed))
         {
@@ -117,6 +145,9 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     public void ForgetPlayer(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
+
+        _maxStreamed.Remove(player);
+        _pinned.Remove(player);
 
         foreach (var item in Index.Items)
         {
@@ -187,6 +218,82 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <summary>
+    /// Gets the number of items which can still be created for a player, such as the free room in a pool of the server.
+    /// Nothing is streamed in while it is zero.
+    /// </summary>
+    protected virtual int GetFreeSlots(Player player)
+    {
+        return int.MaxValue;
+    }
+
+    /// <summary>
+    /// Keeps an item streamed in for a player while it is available to the player, even if it is out of range. A player
+    /// has one pinned item at most. The item is streamed in if it is not yet.
+    /// </summary>
+    /// <returns>The handle of the item, or <see langword="null" /> if it could not be streamed in.</returns>
+    protected THandle? Pin(Player player, TItem item)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(item);
+
+        if (!_players.TryGetValue(player, out var streamed) || !Index.Contains(item))
+        {
+            return null;
+        }
+
+        if (!streamed.TryGetValue(item, out var handle))
+        {
+            if (GetFreeSlots(player) <= 0 || (handle = StreamIn(player, item)) is null)
+            {
+                return null;
+            }
+
+            streamed[item] = handle;
+            OnStreamedIn(player, item);
+        }
+
+        _pinned[player] = item;
+        return handle;
+    }
+
+    /// <summary>
+    /// Releases the pinned item of a player.
+    /// </summary>
+    protected void Unpin(Player player)
+    {
+        _pinned.Remove(player);
+    }
+
+    /// <summary>
+    /// Gets the pinned item of a player, or <see langword="null" />.
+    /// </summary>
+    protected TItem? GetPinned(Player player)
+    {
+        return _pinned.GetValueOrDefault(player);
+    }
+
+    /// <summary>
+    /// Finds the item of a handle which is streamed in for a player.
+    /// </summary>
+    protected TItem? FindItem(Player player, Func<THandle, bool> predicate)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+
+        if (_players.TryGetValue(player, out var streamed))
+        {
+            foreach (var (item, handle) in streamed)
+            {
+                if (predicate(handle))
+                {
+                    return item;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Gets the point around which the index is searched.
     /// </summary>
     protected virtual Vector3 GetQueryPoint(in StreamObserver observer)
@@ -199,7 +306,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected virtual bool TryGetDistance(TItem item, in StreamObserver observer, bool isStreamedIn, out float distance)
     {
-        distance = Vector3.Distance(observer.ViewPosition, item.Position);
+        distance = observer.DistanceTo(item.Position);
         return distance <= item.StreamDistance + (isStreamedIn ? StreamOutMargin : 0);
     }
 
@@ -251,13 +358,12 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         }
     }
 
-    private HashSet<TItem> Select(Player player, in StreamObserver observer, Dictionary<TItem, THandle> streamed)
+    private void Select(Player player, in StreamObserver observer, Dictionary<TItem, THandle> streamed, Buffers buffers)
     {
-        var nearby = new List<TItem>();
-        Index.Query(GetQueryPoint(observer), StreamOutMargin, nearby);
+        Index.Query(GetQueryPoint(observer), StreamOutMargin + observer.LookAhead.Length(), buffers.Nearby);
 
-        var candidates = new List<StreamCandidate<TItem>>(nearby.Count);
-        foreach (var item in nearby)
+        var candidates = buffers.Candidates;
+        foreach (var item in buffers.Nearby)
         {
             var isStreamedIn = streamed.ContainsKey(item);
             if (item.IsAvailableTo(player, observer) && TryGetDistance(item, observer, isStreamedIn, out var distance))
@@ -267,14 +373,69 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
             }
         }
 
-        var max = Math.Max(0, MaxStreamed);
+        var max = GetMaxStreamed(player);
         if (candidates.Count > max)
         {
             candidates.Sort(StreamCandidate<TItem>.Order);
             candidates.RemoveRange(max, candidates.Count - max);
         }
 
-        return candidates.Select(x => x.Item).ToHashSet();
+        foreach (var candidate in candidates)
+        {
+            buffers.Selected.Add(candidate.Item);
+        }
+
+        if (_pinned.TryGetValue(player, out var pinned) && streamed.ContainsKey(pinned) &&
+            pinned.IsAvailableTo(player, observer))
+        {
+            buffers.Selected.Add(pinned);
+        }
+    }
+
+    private void StreamOutLeaving(Player player, Dictionary<TItem, THandle> streamed, Buffers buffers)
+    {
+        foreach (var item in streamed.Keys)
+        {
+            if (!buffers.Selected.Contains(item))
+            {
+                buffers.Leaving.Add(item);
+            }
+        }
+
+        foreach (var item in buffers.Leaving)
+        {
+            Remove(player, streamed, item);
+        }
+    }
+
+    private void StreamInPending(Player player, Dictionary<TItem, THandle> streamed, Buffers buffers)
+    {
+        var pending = buffers.Candidates;
+        pending.RemoveAll(x => streamed.ContainsKey(x.Item));
+        pending.Sort(StreamCandidate<TItem>.Order);
+
+        var created = 0;
+        foreach (var (item, _) in pending)
+        {
+            if (created >= MaxStreamInsPerUpdate || GetFreeSlots(player) <= 0)
+            {
+                break;
+            }
+
+            // An earlier event handler may have destroyed the item or removed the player.
+            if (streamed.ContainsKey(item) || !Index.Contains(item) || !IsTracked(player, streamed))
+            {
+                continue;
+            }
+
+            var handle = StreamIn(player, item);
+            if (handle is not null)
+            {
+                created++;
+                streamed[item] = handle;
+                OnStreamedIn(player, item);
+            }
+        }
     }
 
     private bool IsTracked(Player player, Dictionary<TItem, THandle> streamed)
@@ -288,6 +449,22 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         {
             StreamOut(player, item, handle);
             OnStreamedOut(player, item);
+        }
+    }
+
+    private sealed class Buffers
+    {
+        public List<TItem> Nearby { get; } = [];
+        public List<StreamCandidate<TItem>> Candidates { get; } = [];
+        public HashSet<TItem> Selected { get; } = [];
+        public List<TItem> Leaving { get; } = [];
+
+        public void Clear()
+        {
+            Nearby.Clear();
+            Candidates.Clear();
+            Selected.Clear();
+            Leaving.Clear();
         }
     }
 }

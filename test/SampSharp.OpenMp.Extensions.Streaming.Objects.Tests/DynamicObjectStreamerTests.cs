@@ -28,7 +28,7 @@ public class DynamicObjectStreamerTests
             });
 
         _streamer = new DynamicObjectStreamer(_entities, world.Object, _events, _time, Options.Create(new StreamingOptions()),
-            Options.Create(new DynamicObjectOptions()));
+            Options.Create(new DynamicObjectOptions()), new FakeObjectCapacity());
         _player = _entities.AddPlayer();
     }
 
@@ -204,6 +204,7 @@ public class DynamicObjectStreamerTests
             .AddSingleton(_entities)
             .AddSingleton(Mock.Of<IWorldService>())
             .AddSingleton<IEventDispatcher>(_events)
+            .AddSingleton<IObjectCapacity>(new FakeObjectCapacity())
             .BuildServiceProvider();
 
         var service = provider.GetRequiredService<IDynamicObjectService>();

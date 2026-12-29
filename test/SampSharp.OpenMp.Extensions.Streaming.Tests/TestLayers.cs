@@ -10,6 +10,7 @@ internal sealed class TestItem(Vector3 position, float streamDistance) : Streame
 internal sealed class TestPlayerLayer(StreamingOptions options, IEventDispatcher? events = null)
     : PlayerStreamLayer<TestItem, string>(options, events ?? new FakeEventDispatcher())
 {
+    public int FreeSlots { get; set; } = int.MaxValue;
     public int Max { get; set; } = int.MaxValue;
     public List<string> Log { get; } = [];
     public Action<Player, TestItem>? StreamedInCallback { get; set; }
@@ -17,6 +18,8 @@ internal sealed class TestPlayerLayer(StreamingOptions options, IEventDispatcher
     public StreamIndex<TestItem> Items => Index;
 
     protected override int MaxStreamed => Max;
+
+    protected override int GetFreeSlots(Player player) => FreeSlots;
 
     public TestItem Add(IEntityManager entityManager, float x, float distance = 100)
     {

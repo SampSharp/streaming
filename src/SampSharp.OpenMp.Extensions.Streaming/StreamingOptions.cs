@@ -26,4 +26,16 @@ public class StreamingOptions
     /// Gets or sets the maximum depth of the quadtree.
     /// </summary>
     public int QuadtreeDepth { get; set; } = 7;
+
+    /// <summary>
+    /// Gets or sets the maximum number of items which a layer creates in one update of a player, so a teleport does not
+    /// create hundreds at once. The rest follows in the next updates, highest priority and nearest first.
+    /// </summary>
+    public int MaxStreamInsPerUpdate { get; set; } = 100;
+
+    /// <summary>
+    /// Gets or sets how far ahead in time the position of a moving player is predicted, so items in front of a fast
+    /// vehicle are streamed in earlier. Zero disables this.
+    /// </summary>
+    public TimeSpan LookAhead { get; set; } = TimeSpan.FromMilliseconds(500);
 }

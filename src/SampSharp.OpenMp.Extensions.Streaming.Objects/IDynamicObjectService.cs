@@ -28,6 +28,20 @@ public interface IDynamicObjectService
     /// <summary>
     /// Determines whether an object is streamed in for a player.
     /// </summary>
+    /// <summary>
+    /// Gets the maximum number of objects which are streamed in for a player.
+    /// </summary>
+    int GetMaxStreamed(Player player);
+
+    /// <summary>
+    /// Overrides the maximum number of objects for a player until the player disconnects; <see langword="null" /> restores
+    /// the default.
+    /// </summary>
+    void SetMaxStreamed(Player player, int? max);
+
+    /// <summary>
+    /// Determines whether an object is streamed in for a player.
+    /// </summary>
     bool IsStreamedIn(Player player, DynamicObject dynamicObject);
 
     /// <summary>

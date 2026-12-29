@@ -18,7 +18,7 @@ public class DynamicObjectStreamEventTests
         world.Setup(x => x.CreatePlayerObject(It.IsAny<Player>(), It.IsAny<int>(), It.IsAny<Vector3>(), It.IsAny<Vector3>(),
             It.IsAny<float>(), It.IsAny<EntityId>())).Returns(target);
         var streamer = new DynamicObjectStreamer(entities, world.Object, RealEvents.Create(entities, handler), new FakeTimeProvider(),
-            Options.Create(new StreamingOptions()), Options.Create(new DynamicObjectOptions()));
+            Options.Create(new StreamingOptions()), Options.Create(new DynamicObjectOptions()), new FakeObjectCapacity());
         var item = streamer.CreateObject(980, Vector3.Zero, Vector3.Zero);
 
         streamer.UpdatePlayer(player, StreamObserver.FromPlayer(player));

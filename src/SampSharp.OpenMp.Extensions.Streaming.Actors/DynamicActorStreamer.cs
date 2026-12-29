@@ -6,21 +6,25 @@ namespace SampSharp.Entities.SAMP.Streaming;
 
 internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Actor>, IDynamicActorService
 {
+    private readonly IActorCapacity _capacity;
     private readonly IEntityManager _entityManager;
     private readonly IEventDispatcher _eventDispatcher;
     private readonly DynamicActorOptions _options;
     private readonly IWorldService _worldService;
 
     public DynamicActorStreamer(IEntityManager entityManager, IWorldService worldService, IEventDispatcher eventDispatcher,
-        IOptions<StreamingOptions> streamingOptions, IOptions<DynamicActorOptions> options) : base(streamingOptions.Value, eventDispatcher)
+        IOptions<StreamingOptions> streamingOptions, IOptions<DynamicActorOptions> options, IActorCapacity capacity) : base(streamingOptions.Value, eventDispatcher)
     {
         _entityManager = entityManager;
         _worldService = worldService;
         _eventDispatcher = eventDispatcher;
         _options = options.Value;
+        _capacity = capacity;
     }
 
     protected override int MaxStreamed => _options.MaxStreamed;
+
+    protected override int FreeSlots => _capacity.FreeSlots;
 
     public DynamicActor CreateActor(int skin, Vector3 position, float angle, float? streamDistance = null, int virtualWorld = 0,
         int interior = -1, EntityId parent = default)
