@@ -88,3 +88,8 @@ Add `-p:OpenMpPort=7778` when the port is taken.
 ## Building
 
 .NET SDK 10 or later. `build.cmd` (Windows) and `build.sh` (Linux) take `build`, `test`, `publish` and `clean`.
+
+## Releasing
+
+Pushing a tag such as `0.1.0` publishes the packages to NuGet with Trusted Publishing and drafts a GitHub release. Add
+changes to `CHANGELOG.md`.
