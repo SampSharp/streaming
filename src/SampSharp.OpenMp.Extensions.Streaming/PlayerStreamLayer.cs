@@ -158,6 +158,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// <inheritdoc />
     public virtual void Update()
     {
+        Index.FollowAttachments();
     }
 
     /// <summary>

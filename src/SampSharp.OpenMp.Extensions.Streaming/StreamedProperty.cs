@@ -21,5 +21,8 @@ public enum StreamedProperty
     Movement,
 
     /// <summary>The model.</summary>
-    Model
+    Model,
+
+    /// <summary>What the item is attached to.</summary>
+    Attachment
 }

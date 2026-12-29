@@ -15,6 +15,8 @@ public abstract class StreamedComponent : Component
     // The players for which the visibility differs from the default.
     private HashSet<Player>? _exceptions;
 
+    private Func<Vector3>? _follow;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="StreamedComponent" /> class.
     /// </summary>
@@ -38,6 +40,7 @@ public abstract class StreamedComponent : Component
         set
         {
             ValidatePosition(value);
+            Detach();
             _position = value;
             InvalidateBounds();
             NotifyChanged(StreamedProperty.Position);
@@ -142,6 +145,113 @@ public abstract class StreamedComponent : Component
     {
         _visibleByDefault = false;
         _exceptions = null;
+    }
+
+    /// <summary>
+    /// Gets what the item is attached to, or <see langword="null" />.
+    /// </summary>
+    public Component? AttachedTo { get; private set; }
+
+    /// <summary>
+    /// Gets the offset from the position of what the item is attached to.
+    /// </summary>
+    public Vector3 AttachmentOffset { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client moves the streamed instances along with what the item is attached to.
+    /// Otherwise they are moved by the server once per update.
+    /// </summary>
+    protected virtual bool FollowsNatively => false;
+
+    /// <summary>
+    /// Attaches the item to a player, so it follows the player until <see cref="Detach" /> or a change of
+    /// <see cref="Position" />. The offset is in world axes, except where the client moves the item itself.
+    /// </summary>
+    public void AttachTo(Player target, Vector3 offset = default)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        Attach(target, () => target.Position, offset);
+    }
+
+    /// <summary>
+    /// Attaches the item to a vehicle.
+    /// </summary>
+    public void AttachTo(Vehicle target, Vector3 offset = default)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        Attach(target, () => target.Position, offset);
+    }
+
+    /// <summary>
+    /// Attaches the item to another streamed item.
+    /// </summary>
+    public void AttachTo(StreamedComponent target, Vector3 offset = default)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        for (Component? x = target; x is StreamedComponent streamed; x = streamed.AttachedTo)
+        {
+            if (ReferenceEquals(streamed, this))
+            {
+                throw new ArgumentException("An item cannot be attached to itself, also not indirectly.", nameof(target));
+            }
+        }
+
+        Attach(target, () => target.Position, offset);
+    }
+
+    /// <summary>
+    /// Detaches the item, which stays where it is.
+    /// </summary>
+    public void Detach()
+    {
+        if (AttachedTo is null)
+        {
+            return;
+        }
+
+        AttachedTo = null;
+        _follow = null;
+        Index?.SetAttached(this, false);
+        NotifyChanged(StreamedProperty.Attachment);
+    }
+
+    internal void Follow()
+    {
+        if (AttachedTo is not { IsComponentAlive: true } || _follow is null)
+        {
+            Detach();
+            return;
+        }
+
+        var position = _follow() + AttachmentOffset;
+        if (position == _position)
+        {
+            return;
+        }
+
+        ValidatePosition(position);
+        _position = position;
+        InvalidateBounds();
+
+        if (!FollowsNatively)
+        {
+            NotifyChanged(StreamedProperty.Position);
+        }
+    }
+
+    private void Attach(Component target, Func<Vector3> position, Vector3 offset)
+    {
+        ValidatePosition(offset);
+
+        AttachedTo = target;
+        AttachmentOffset = offset;
+        _follow = position;
+        _position = position() + offset;
+
+        Index?.SetAttached(this, true);
+        InvalidateBounds();
+        NotifyChanged(StreamedProperty.Attachment);
     }
 
     internal IStreamIndex? Index { get; set; }

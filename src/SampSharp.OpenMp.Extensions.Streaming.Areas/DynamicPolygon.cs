@@ -26,8 +26,7 @@ public class DynamicPolygon : DynamicArea
     /// <summary>Gets the highest height.</summary>
     public float MaxZ { get; }
 
-    /// <inheritdoc />
-    public override bool Contains(Vector3 point)
+    private protected override bool ContainsAtOrigin(Vector3 point)
     {
         if (point.Z < MinZ || point.Z > MaxZ)
         {

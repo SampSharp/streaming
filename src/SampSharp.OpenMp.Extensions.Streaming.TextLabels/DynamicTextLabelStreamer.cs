@@ -48,8 +48,20 @@ internal sealed class DynamicTextLabelStreamer : PlayerStreamLayer<DynamicTextLa
 
     protected override PlayerTextLabel StreamIn(Player player, DynamicTextLabel item)
     {
-        return _worldService.CreatePlayerTextLabel(player, item.Text, item.Color, item.Position, item.DrawDistance,
+        var label = _worldService.CreatePlayerTextLabel(player, item.Text, item.Color, item.Position, item.DrawDistance,
             item.TestLos, player.Entity);
+
+        switch (item.AttachedTo)
+        {
+            case Player other:
+                label.Attach(other, item.AttachmentOffset);
+                break;
+            case Vehicle vehicle:
+                label.Attach(vehicle, item.AttachmentOffset);
+                break;
+        }
+
+        return label;
     }
 
     protected override void StreamOut(Player player, DynamicTextLabel item, PlayerTextLabel handle)

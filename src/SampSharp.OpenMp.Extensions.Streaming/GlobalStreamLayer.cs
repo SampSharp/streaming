@@ -108,6 +108,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     /// <inheritdoc />
     public virtual void Update()
     {
+        Index.FollowAttachments();
         _best.Clear();
 
         foreach (var (player, observer) in _observers)

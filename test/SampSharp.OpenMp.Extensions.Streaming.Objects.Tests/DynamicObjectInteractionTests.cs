@@ -113,6 +113,33 @@ public class DynamicObjectInteractionTests
         _item.TargetPosition.ShouldBe(new Vector3(10, 0, 0));
     }
 
+    [Fact]
+    public void An_object_should_be_attached_to_the_player_object_of_its_parent()
+    {
+        var child = _streamer.CreateObject(981, Vector3.Zero, Vector3.Zero, streamDistance: 100);
+        child.AttachTo(_item, new Vector3(0, 0, 1), Vector3.Zero);
+        Update();
+        _streamer.Update();
+
+        var childObject = (FakePlayerObject)_streamer.GetPlayerObject(_player, child)!;
+        childObject.AttachedTarget.ShouldBeSameAs(_streamer.GetPlayerObject(_player, _item));
+
+        // The parent is created again.
+        _item.ModelId = 1000;
+        _streamer.Update();
+
+        childObject = (FakePlayerObject)_streamer.GetPlayerObject(_player, child)!;
+        childObject.AttachedTarget.ShouldBeSameAs(_streamer.GetPlayerObject(_player, _item));
+    }
+
+    [Fact]
+    public void An_object_should_be_attached_to_a_player_natively()
+    {
+        _item.AttachTo(_player, Vector3.One, Vector3.Zero);
+
+        ((FakePlayerObject)_streamer.GetPlayerObject(_player, _item)!).AttachedTarget.ShouldBeSameAs(_player);
+    }
+
     private sealed class EditingPlayer : TestPlayer
     {
         public PlayerObject? Editing { get; private set; }
@@ -123,6 +150,13 @@ public class DynamicObjectInteractionTests
     private sealed class FakePlayerObject() : PlayerObject(null!, default, default)
     {
         public override Vector3 Position { get; set; }
+
+        public object? AttachedTarget { get; private set; }
+
+        public override void AttachTo(Player target, Vector3 offset, Vector3 rotation) => AttachedTarget = target;
+
+        public override void AttachTo(PlayerObject target, Vector3 offset, Vector3 rotation, bool syncRotation) =>
+            AttachedTarget = target;
 
         public override TimeSpan Move(Vector3 position, float speed, Vector3 rotation) => default;
 

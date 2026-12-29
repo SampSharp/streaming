@@ -22,6 +22,9 @@ public class DynamicTextLabel : StreamedComponent
         _testLos = testLos;
     }
 
+    /// <inheritdoc />
+    protected override bool FollowsNatively => AttachedTo is Player or Vehicle;
+
     /// <summary>Gets or sets the text.</summary>
     public string Text
     {

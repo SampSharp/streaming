@@ -61,6 +61,13 @@ radius, whatever the stream distance of the dynamic actor is.
 - `IDynamicObjectService.SetMaxStreamed(player, max)` overrides the maximum number of objects of one player.
 
 
+## Attachments
+
+Every item has `AttachTo(player | vehicle | streamed item, offset)` and `Detach()`. Objects (also with a rotation) and text
+labels are attached in the client too, so they move smoothly. Other items are moved by the server once per update, with
+an offset in world axes. Changing the position detaches an item, and an item stays where its destroyed target was.
+
+
 ## Events
 
 `OnDynamicStreamIn(item, Player)` and `OnDynamicStreamOut(item, Player)` are raised for every item except an area. Ask for

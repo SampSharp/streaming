@@ -15,9 +15,8 @@ public class DynamicSphere : DynamicArea
     /// <summary>Gets the radius.</summary>
     public float Radius { get; }
 
-    /// <inheritdoc />
-    public override bool Contains(Vector3 point)
+    private protected override bool ContainsAtOrigin(Vector3 point)
     {
-        return Vector3.DistanceSquared(point, Position) <= Radius * Radius;
+        return Vector3.DistanceSquared(point, Origin) <= Radius * Radius;
     }
 }

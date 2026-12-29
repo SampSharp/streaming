@@ -102,6 +102,46 @@ public class DynamicObject : StreamedComponent
     public bool IsMoving => _movement is not null;
 
     /// <summary>
+    /// Gets the rotation of the object relative to what it is attached to.
+    /// </summary>
+    public Vector3 AttachmentRotation { get; private set; }
+
+    /// <summary>
+    /// Gets whether an object which is attached to another object rotates along with it.
+    /// </summary>
+    public bool SyncRotation { get; private set; } = true;
+
+    /// <inheritdoc />
+    protected override bool FollowsNatively => AttachedTo is Player or Vehicle or DynamicObject;
+
+    /// <summary>
+    /// Attaches the object to a player with a rotation.
+    /// </summary>
+    public void AttachTo(Player target, Vector3 offset, Vector3 rotation)
+    {
+        PrepareAttachment(rotation, true);
+        AttachTo(target, offset);
+    }
+
+    /// <summary>
+    /// Attaches the object to a vehicle with a rotation.
+    /// </summary>
+    public void AttachTo(Vehicle target, Vector3 offset, Vector3 rotation)
+    {
+        PrepareAttachment(rotation, true);
+        AttachTo(target, offset);
+    }
+
+    /// <summary>
+    /// Attaches the object to another dynamic object with a rotation.
+    /// </summary>
+    public void AttachTo(DynamicObject target, Vector3 offset, Vector3 rotation, bool syncRotation = true)
+    {
+        PrepareAttachment(rotation, syncRotation);
+        AttachTo((StreamedComponent)target, offset);
+    }
+
+    /// <summary>
     /// Gets the position to which the object is moving, or <see langword="null" />.
     /// </summary>
     public Vector3? TargetPosition => _movement?.To;
@@ -213,6 +253,13 @@ public class DynamicObject : StreamedComponent
         _movement = null;
         base.Position = m.To;
         return true;
+    }
+
+    private void PrepareAttachment(Vector3 rotation, bool syncRotation)
+    {
+        Stop();
+        AttachmentRotation = rotation;
+        SyncRotation = syncRotation;
     }
 
     private void SetMaterial(int materialIndex, DynamicObjectMaterial material)

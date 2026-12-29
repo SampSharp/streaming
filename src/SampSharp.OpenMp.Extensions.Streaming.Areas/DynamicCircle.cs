@@ -15,10 +15,9 @@ public class DynamicCircle : DynamicArea
     /// <summary>Gets the radius.</summary>
     public float Radius { get; }
 
-    /// <inheritdoc />
-    public override bool Contains(Vector3 point)
+    private protected override bool ContainsAtOrigin(Vector3 point)
     {
-        return Vector2.DistanceSquared(new Vector2(point.X, point.Y), new Vector2(Position.X, Position.Y)) <= Radius * Radius;
+        return Vector2.DistanceSquared(new Vector2(point.X, point.Y), new Vector2(Origin.X, Origin.Y)) <= Radius * Radius;
     }
 }
 
@@ -40,9 +39,8 @@ public class DynamicCylinder : DynamicCircle
     /// <summary>Gets the highest height.</summary>
     public float MaxZ { get; }
 
-    /// <inheritdoc />
-    public override bool Contains(Vector3 point)
+    private protected override bool ContainsAtOrigin(Vector3 point)
     {
-        return point.Z >= MinZ && point.Z <= MaxZ && base.Contains(point);
+        return point.Z >= MinZ && point.Z <= MaxZ && base.ContainsAtOrigin(point);
     }
 }
