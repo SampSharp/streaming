@@ -28,7 +28,7 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
 
     // When each cell of the world last changed, so players which stand still elsewhere need no update.
     private const float CellSize = 200;
-    private const int MaxMarkedCells = 64;
+    private const int MaxMarkedCells = 256;
     private long[]? _cells;
     private int _cellsPerAxis;
     private long _everywhere;

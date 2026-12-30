@@ -6,5 +6,5 @@ namespace SampSharp.Entities.SAMP.Streaming;
 public class DynamicCheckpointOptions
 {
     /// <summary>Gets or sets the default stream distance.</summary>
-    public float DefaultStreamDistance { get; set; } = 200;
+    public float DefaultStreamDistance { get; set; } = 250;
 }

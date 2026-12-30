@@ -12,5 +12,5 @@ public class DynamicMapIconOptions
     public int IconCount { get; set; } = 100;
 
     /// <summary>Gets or sets the default stream distance.</summary>
-    public float DefaultStreamDistance { get; set; } = 500;
+    public float DefaultStreamDistance { get; set; } = 750;
 }
