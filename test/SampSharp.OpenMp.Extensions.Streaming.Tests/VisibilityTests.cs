@@ -2,6 +2,42 @@ namespace SampSharp.Entities.SAMP.Streaming.Tests;
 
 public class VisibilityTests
 {
+    [Fact]
+    public void An_item_should_be_streamed_in_each_of_its_virtual_worlds_and_interiors()
+    {
+        var entities = TestWorld.CreateEntityManager();
+        var layer = new TestPlayerLayer(new StreamingOptions());
+        var player = entities.AddPlayer();
+        var item = layer.Add(entities, 0);
+        item.SetVirtualWorlds(1, 2);
+        item.SetInteriors(0, 3);
+
+        (int World, int Interior, bool Expected)[] cases = [(1, 0, true), (2, 3, true), (0, 0, false), (1, 1, false)];
+        foreach (var (world, interior, expected) in cases)
+        {
+            player.VirtualWorld = world;
+            player.Interior = interior;
+            layer.UpdatePlayer(player, StreamObserver.FromPlayer(player));
+            layer.IsStreamedIn(player, item).ShouldBe(expected, $"world {world}, interior {interior}");
+        }
+    }
+
+    [Fact]
+    public void Setting_one_virtual_world_should_replace_several()
+    {
+        var item = new TestItem(default, 1);
+        item.SetVirtualWorlds(1, 2, 1);
+        item.VirtualWorld.ShouldBe(-1);
+        item.VirtualWorlds.ShouldBe([1, 2]);
+
+        item.VirtualWorld = 4;
+        item.VirtualWorlds.ShouldBe([4]);
+
+        item.SetVirtualWorlds();
+        item.VirtualWorlds.ShouldBeEmpty();
+        Should.Throw<ArgumentOutOfRangeException>(() => item.SetVirtualWorlds(1, -1));
+    }
+
     private readonly IEntityManager _entities = TestWorld.CreateEntityManager();
     private readonly FakeEventDispatcher _events = new();
     private readonly TestPlayerLayer _layer;

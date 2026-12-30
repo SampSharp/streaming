@@ -12,9 +12,19 @@ public abstract class StreamedComponent : Component
     private int _priority;
     private int _virtualWorld = -1;
     private int _interior = -1;
+
+    // Only set when there is more than one.
+    private int[]? _virtualWorlds;
+    private int[]? _interiors;
     private bool _isEnabled = true;
     private Func<Player, bool>? _filter;
+    private bool _isFilterPolled = true;
     private bool _visibleByDefault = true;
+
+    private IStreamArea? _area;
+
+    // The items which are limited to this item as their area.
+    private HashSet<StreamedComponent>? _limited;
 
     // The players for which the visibility differs from the default.
     private HashSet<Player>? _exceptions;
@@ -67,7 +77,8 @@ public abstract class StreamedComponent : Component
     }
 
     /// <summary>
-    /// Gets or sets the virtual world in which the item is streamed in, or -1 for every virtual world.
+    /// Gets or sets the virtual world in which the item is streamed in, or -1 for every virtual world. It is also -1
+    /// when there is more than one, see <see cref="VirtualWorlds" />.
     /// </summary>
     public int VirtualWorld
     {
@@ -76,12 +87,14 @@ public abstract class StreamedComponent : Component
         {
             ValidateVirtualWorld(value);
             _virtualWorld = value;
+            _virtualWorlds = null;
             NotifyChanged(StreamedProperty.VirtualWorld);
         }
     }
 
     /// <summary>
-    /// Gets or sets the interior in which the item is streamed in, or -1 for every interior.
+    /// Gets or sets the interior in which the item is streamed in, or -1 for every interior. It is also -1 when there is
+    /// more than one, see <see cref="Interiors" />.
     /// </summary>
     public int Interior
     {
@@ -89,8 +102,72 @@ public abstract class StreamedComponent : Component
         set
         {
             _interior = value;
+            _interiors = null;
             MarkChanged();
         }
+    }
+
+    /// <summary>
+    /// Gets the virtual worlds in which the item is streamed in; empty for every virtual world.
+    /// </summary>
+    public IReadOnlyList<int> VirtualWorlds => _virtualWorlds ?? (_virtualWorld == -1 ? [] : [_virtualWorld]);
+
+    /// <summary>
+    /// Gets the interiors in which the item is streamed in; empty for every interior.
+    /// </summary>
+    public IReadOnlyList<int> Interiors => _interiors ?? (_interior == -1 ? [] : [_interior]);
+
+    /// <summary>
+    /// Sets the virtual worlds in which the item is streamed in. None means every virtual world.
+    /// </summary>
+    /// <param name="virtualWorlds">The virtual worlds.</param>
+    /// <exception cref="NotSupportedException">The item cannot be in more than one virtual world, such as an actor.
+    /// </exception>
+    public void SetVirtualWorlds(params ReadOnlySpan<int> virtualWorlds)
+    {
+        var values = virtualWorlds.ToArray().Distinct().ToArray();
+        if (values.Length <= 1)
+        {
+            VirtualWorld = values.Length == 0 ? -1 : values[0];
+            return;
+        }
+
+        if (!SupportsMultipleVirtualWorlds)
+        {
+            throw new NotSupportedException("This item cannot be in more than one virtual world.");
+        }
+
+        foreach (var value in values)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value, nameof(virtualWorlds));
+        }
+
+        _virtualWorld = -1;
+        _virtualWorlds = values;
+        NotifyChanged(StreamedProperty.VirtualWorld);
+    }
+
+    /// <summary>
+    /// Sets the interiors in which the item is streamed in. None means every interior.
+    /// </summary>
+    /// <param name="interiors">The interiors.</param>
+    public void SetInteriors(params ReadOnlySpan<int> interiors)
+    {
+        var values = interiors.ToArray().Distinct().ToArray();
+        if (values.Length <= 1)
+        {
+            Interior = values.Length == 0 ? -1 : values[0];
+            return;
+        }
+
+        foreach (var value in values)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value, nameof(interiors));
+        }
+
+        _interior = -1;
+        _interiors = values;
+        MarkChanged();
     }
 
     /// <summary>
@@ -118,8 +195,11 @@ public abstract class StreamedComponent : Component
         get => _isEnabled;
         set
         {
-            _isEnabled = value;
-            MarkChanged();
+            if (_isEnabled != value)
+            {
+                _isEnabled = value;
+                MarkUrgent();
+            }
         }
     }
 
@@ -132,9 +212,72 @@ public abstract class StreamedComponent : Component
         set
         {
             _filter = value;
-            MarkChanged();
+            MarkUrgent();
         }
     }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether <see cref="Filter" /> is asked again on every update of a player, which is
+    /// the default. Set it to <see langword="false" /> and call <see cref="RefreshFilter" /> when the outcome changes, so
+    /// players which stand still near the item can be skipped.
+    /// </summary>
+    public bool IsFilterPolled
+    {
+        get => _isFilterPolled;
+        set
+        {
+            if (_isFilterPolled != value)
+            {
+                _isFilterPolled = value;
+                MarkUrgent();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Has <see cref="Filter" /> asked again on the next server tick.
+    /// </summary>
+    public void RefreshFilter()
+    {
+        MarkUrgent();
+    }
+
+    // Whether the outcome of the filter can change without the layers being told.
+    internal bool HasPolledFilter => _filter is not null && _isFilterPolled;
+
+    /// <summary>
+    /// Gets or sets the area outside which players don't get the item, or <see langword="null" />. Only the shape of the
+    /// area counts, at the position of the player; its virtual world, interior and visibility do not. Nobody gets the item
+    /// once a <see cref="Component" /> which is its area is destroyed.
+    /// </summary>
+    public IStreamArea? Area
+    {
+        get => _area;
+        set
+        {
+            if (ReferenceEquals(_area, value))
+            {
+                return;
+            }
+
+            (_area as StreamedComponent)?._limited?.Remove(this);
+            _area = value;
+
+            if (value is StreamedComponent area)
+            {
+                (area._limited ??= []).Add(this);
+            }
+
+            MarkUrgent();
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether some players in range may be left out, because of the visibility, interiors,
+    /// more than one virtual world, <see cref="Filter" /> or <see cref="Area" />.
+    /// </summary>
+    public bool IsRestricted => !IsVisibleToEveryone || _interior != -1 || _interiors is not null ||
+                                _virtualWorlds is not null || _filter is not null || _area is not null;
 
     /// <summary>
     /// Gets a value indicating whether every player, also one which connects later, may see the item.
@@ -151,8 +294,7 @@ public abstract class StreamedComponent : Component
     }
 
     /// <summary>
-    /// Makes the item visible to a player. Like the other changes of visibility, this applies from the next update of
-    /// the player; see <see cref="IStreamingService.Update" />.
+    /// Makes the item visible to a player. Like the other changes of visibility, this applies on the next server tick.
     /// </summary>
     public virtual void ShowFor(Player player)
     {
@@ -172,9 +314,12 @@ public abstract class StreamedComponent : Component
     /// </summary>
     public virtual void ShowForAll()
     {
-        _visibleByDefault = true;
-        _exceptions = null;
-        MarkChanged();
+        if (!IsVisibleToEveryone)
+        {
+            _visibleByDefault = true;
+            _exceptions = null;
+            MarkUrgent();
+        }
     }
 
     /// <summary>
@@ -183,9 +328,12 @@ public abstract class StreamedComponent : Component
     /// </summary>
     public virtual void HideForAll()
     {
-        _visibleByDefault = false;
-        _exceptions = null;
-        MarkChanged();
+        if (_visibleByDefault || _exceptions is { Count: > 0 })
+        {
+            _visibleByDefault = false;
+            _exceptions = null;
+            MarkUrgent();
+        }
     }
 
     /// <summary>
@@ -314,9 +462,20 @@ public abstract class StreamedComponent : Component
     {
         return IsEnabled &&
                IsVisibleTo(player) &&
-               (VirtualWorld == -1 || VirtualWorld == observer.VirtualWorld) &&
-               (Interior == -1 || Interior == observer.Interior) &&
+               Matches(_virtualWorld, _virtualWorlds, observer.VirtualWorld) &&
+               Matches(_interior, _interiors, observer.Interior) &&
+               (_area is null || IsInArea(observer.Position)) &&
                (Filter is null || Filter(player));
+    }
+
+    private static bool Matches(int single, int[]? several, int value)
+    {
+        return several is null ? single == -1 || single == value : Array.IndexOf(several, value) >= 0;
+    }
+
+    private bool IsInArea(Vector3 position)
+    {
+        return _area is not Component { IsComponentAlive: false } && _area!.Contains(position);
     }
 
     /// <summary>
@@ -331,16 +490,19 @@ public abstract class StreamedComponent : Component
     {
         ArgumentNullException.ThrowIfNull(player);
 
-        if (visible == _visibleByDefault)
-        {
-            _exceptions?.Remove(player);
-        }
-        else
-        {
-            (_exceptions ??= []).Add(player);
-        }
+        var changed = visible == _visibleByDefault
+            ? _exceptions?.Remove(player) ?? false
+            : (_exceptions ??= []).Add(player);
 
-        MarkChanged();
+        if (changed)
+        {
+            MarkUrgent();
+        }
+    }
+
+    private void MarkUrgent()
+    {
+        Index?.MarkUrgent(this);
     }
 
     private void MarkChanged()
@@ -354,6 +516,15 @@ public abstract class StreamedComponent : Component
     protected void InvalidateBounds()
     {
         Index?.UpdateBounds(this);
+
+        // Who is in the area has changed for the items which are limited to it.
+        if (_limited is not null)
+        {
+            foreach (var item in _limited)
+            {
+                item.MarkChanged();
+            }
+        }
     }
 
     /// <summary>
@@ -366,6 +537,11 @@ public abstract class StreamedComponent : Component
     }
 
     /// <summary>
+    /// Gets a value indicating whether the item can be in more than one virtual world.
+    /// </summary>
+    protected virtual bool SupportsMultipleVirtualWorlds => true;
+
+    /// <summary>
     /// Validates a virtual world which is about to be set.
     /// </summary>
     protected virtual void ValidateVirtualWorld(int virtualWorld)
@@ -376,6 +552,16 @@ public abstract class StreamedComponent : Component
     /// <inheritdoc />
     protected override void OnDestroyComponent()
     {
+        (_area as StreamedComponent)?._limited?.Remove(this);
+
+        if (_limited is not null)
+        {
+            foreach (var item in _limited)
+            {
+                item.MarkUrgent();
+            }
+        }
+
         Index?.RemoveItem(this);
     }
 

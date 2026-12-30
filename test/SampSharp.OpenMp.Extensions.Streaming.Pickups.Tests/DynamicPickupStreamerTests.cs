@@ -93,6 +93,20 @@ public class DynamicPickupStreamerTests
     }
 
     [Fact]
+    public void A_pickup_of_several_virtual_worlds_should_be_hidden_in_the_others()
+    {
+        var item = Create();
+        item.SetVirtualWorlds(1, 2);
+        _player.VirtualWorld = 2;
+        var other = _entities.AddPlayer();
+
+        Update(_player, other);
+
+        var pickup = _created.ShouldHaveSingleItem();
+        pickup.Hidden.ShouldBe([other]);
+    }
+
+    [Fact]
     public void Picking_up_should_raise_the_event_of_the_dynamic_pickup()
     {
         var item = Create();

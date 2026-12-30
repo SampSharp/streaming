@@ -50,7 +50,7 @@ public class ActorScenarioSystem : ISystem
         SampSharp.OpenMp.Core.Api.BodyPart part)
     {
         actor.Health = Math.Max(0, actor.Health - amount);
-        player.SendClientMessage($"You hit an actor in the {part}; health {actor.Health:F0}.");
+        player.SendClientMessage($"You hit an actor in the {part} with weapon {weapon}: damage {amount:F1}, health {actor.Health:F0}.");
 
         if (actor.Health <= 0)
         {

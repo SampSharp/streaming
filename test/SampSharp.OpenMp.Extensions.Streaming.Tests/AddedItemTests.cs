@@ -42,7 +42,7 @@ public class AddedItemTests
         _system.Tick();
 
         // Something else changed, which only an update of the player would see.
-        existing.IsEnabled = false;
+        existing.VirtualWorld = 1;
         _players.Add(_entities, 2000);
         _system.Tick();
 
@@ -70,6 +70,29 @@ public class AddedItemTests
         _system.Tick();
 
         _players.Log.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Tick_should_apply_a_change_of_visibility_right_away()
+    {
+        var player = _entities.AddPlayer();
+        var item = _players.Add(_entities, 0);
+        var shared = _global.Add(_entities, 0);
+        _system.Tick();
+
+        item.HideFor(player);
+        shared.IsEnabled = false;
+        _system.Tick();
+
+        _players.IsStreamedIn(player, item).ShouldBeFalse();
+        _global.Streamed.ShouldBeEmpty();
+
+        item.ShowFor(player);
+        shared.IsEnabled = true;
+        _system.Tick();
+
+        _players.IsStreamedIn(player, item).ShouldBeTrue();
+        _global.Streamed.ShouldBe([shared]);
     }
 
     [Fact]

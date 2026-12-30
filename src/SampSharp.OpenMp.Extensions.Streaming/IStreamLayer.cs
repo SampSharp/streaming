@@ -23,28 +23,28 @@ public interface IStreamLayer
     }
 
     /// <summary>
-    /// Called every server tick. When it returns <see langword="true" />, <see cref="UpdateForAddedItems" /> is called
-    /// for every player, followed by <see cref="FinishAddedItems" />, so new items do not wait for the update interval.
+    /// Called every server tick. When it returns <see langword="true" />, <see cref="UpdateImmediately" /> is called
+    /// for every player, followed by <see cref="FinishImmediateUpdates" />, so these items do not wait for the update interval.
     /// </summary>
-    /// <returns>Whether items were added since the previous call.</returns>
-    bool StartAddedItems()
+    /// <returns>Whether items were added or their visibility changed since the previous call.</returns>
+    bool StartImmediateUpdates()
     {
         return false;
     }
 
     /// <summary>
-    /// Updates a player if it is near an added item.
+    /// Updates a player if it is near one of those items.
     /// </summary>
     /// <param name="player">The player.</param>
     /// <param name="observer">The state of the player.</param>
-    void UpdateForAddedItems(Player player, in StreamObserver observer)
+    void UpdateImmediately(Player player, in StreamObserver observer)
     {
     }
 
     /// <summary>
-    /// Called after the players have been updated for added items.
+    /// Called after the players have been updated for those items.
     /// </summary>
-    void FinishAddedItems()
+    void FinishImmediateUpdates()
     {
     }
 

@@ -2,8 +2,12 @@ using System.Numerics;
 
 namespace SampSharp.Entities.SAMP.Streaming.Tests;
 
-internal sealed class TestItem(Vector3 position, float streamDistance) : StreamedComponent(position, streamDistance)
+internal sealed class TestItem(Vector3 position, float streamDistance) : StreamedComponent(position, streamDistance),
+    IStreamArea
 {
+    // As an area it is a sphere of the stream distance around it.
+    public bool Contains(Vector3 point) => Vector3.Distance(point, Position) <= StreamDistance;
+
     public void Touch() => NotifyChanged(StreamedProperty.Appearance);
 }
 

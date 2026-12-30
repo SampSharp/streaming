@@ -38,9 +38,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
 
         StreamOutMargin = options.StreamOutMargin;
         _maxStreamInsPerUpdate = Math.Max(1, options.MaxStreamInsPerUpdate);
-        _maxSkippedUpdates = options.UpdateInterval > TimeSpan.Zero
-            ? Math.Max(0, (int)Math.Ceiling(options.IdleUpdateInterval / options.UpdateInterval) - 1)
-            : 0;
+        _maxSkippedUpdates = options.MaxSkippedUpdates;
         Index = new StreamIndex<TItem>(options);
         Index.Removed += OnItemRemoved;
         Index.Changed += OnItemChanged;
@@ -172,19 +170,19 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <inheritdoc />
-    public bool StartAddedItems()
+    public bool StartImmediateUpdates()
     {
-        return Index.TakeAdded();
+        return Index.TakeUrgent();
     }
 
     /// <inheritdoc />
-    public void UpdateForAddedItems(Player player, in StreamObserver observer)
+    public void UpdateImmediately(Player player, in StreamObserver observer)
     {
         var point = GetQueryPoint(observer);
         var first = new Vector2(point.X, point.Y);
         var second = first + new Vector2(observer.LookAhead.X, observer.LookAhead.Y);
 
-        if (Index.IsNearAdded(first) || Index.IsNearAdded(second))
+        if (Index.IsNearUrgent(first) || Index.IsNearUrgent(second))
         {
             UpdatePlayer(player, observer);
         }
@@ -449,12 +447,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     private bool IsUnchanged(Player player, in Settled settled, in StreamObserver observer)
     {
         var last = settled.Observer;
-        var tolerance = IdleTolerance * IdleTolerance;
-        if (observer.VirtualWorld != last.VirtualWorld || observer.Interior != last.Interior ||
-            Vector3.DistanceSquared(observer.Position, last.Position) > tolerance ||
-            Vector3.DistanceSquared(observer.ViewPosition, last.ViewPosition) > tolerance ||
-            Vector3.DistanceSquared(observer.LookAhead, last.LookAhead) > tolerance ||
-            GetMaxStreamed(player) != settled.Limit)
+        if (!observer.IsCloseTo(last, IdleTolerance) || GetMaxStreamed(player) != settled.Limit)
         {
             return false;
         }
@@ -498,7 +491,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
             pinned.IsAvailableTo(player, observer))
         {
             buffers.Selected.Add(pinned);
-            buffers.HasFilter |= pinned.Filter is not null;
+            buffers.HasFilter |= pinned.HasPolledFilter;
         }
     }
 
@@ -521,7 +514,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     private void StreamInPending(Player player, Dictionary<TItem, THandle> streamed, Buffers buffers)
     {
         var pending = buffers.Candidates;
-        pending.RemoveAll(x => streamed.ContainsKey(x.Item));
+        StreamCandidate<TItem>.RemoveStreamed(pending, streamed);
         pending.Sort(StreamCandidate<TItem>.Order);
 
         var created = 0;
@@ -585,7 +578,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
 
         public readonly void Visit(TItem item)
         {
-            buffers.HasFilter |= item.Filter is not null;
+            buffers.HasFilter |= item.HasPolledFilter;
 
             var isStreamedIn = streamed.ContainsKey(item);
             if (!item.IsAvailableTo(player, observer) || !layer.TryGetDistance(item, observer, isStreamedIn, out var distance))

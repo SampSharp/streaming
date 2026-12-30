@@ -98,10 +98,10 @@ public class StreamingBenchmarks
         _entities.AddComponent(EntityId.NewEntityId(), item);
         _playerLayer.Items.Add(item);
 
-        _playerLayer.StartAddedItems();
+        _playerLayer.StartImmediateUpdates();
         for (var i = 0; i < _players.Length; i++)
         {
-            _playerLayer.UpdateForAddedItems(_players[i], _observers[i]);
+            _playerLayer.UpdateImmediately(_players[i], _observers[i]);
         }
 
         _entities.Destroy(item.Entity);
@@ -115,6 +115,13 @@ public class StreamingBenchmarks
             _globalLayer.UpdatePlayer(_players[i], _observers[i]);
         }
 
+        _globalLayer.Update();
+    }
+
+    // What is left for one tick: the players are collected over the ticks before it.
+    [Benchmark]
+    public void GlobalApply()
+    {
         _globalLayer.Update();
     }
 

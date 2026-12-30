@@ -66,6 +66,18 @@ public class PickupBenchmarks
         _streamer.Update();
     }
 
+    // Every player stands still and nothing changes.
+    [Benchmark]
+    public void Refresh()
+    {
+        for (var i = 0; i < _players.Length; i++)
+        {
+            _streamer.RefreshPlayer(_players[i], _observers[i]);
+        }
+
+        _streamer.Update();
+    }
+
     private sealed class Capacity : IPickupCapacity
     {
         public int FreeSlots => int.MaxValue;

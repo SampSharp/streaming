@@ -143,6 +143,26 @@ public class IdlePlayerTests
     }
 
     [Fact]
+    public void RefreshPlayer_should_wait_for_RefreshFilter_when_the_filter_is_not_polled()
+    {
+        var layer = new TestPlayerLayer(new StreamingOptions());
+        var player = _entities.AddPlayer();
+        var allowed = false;
+        var item = layer.Add(_entities, 0);
+        item.Filter = _ => allowed;
+        item.IsFilterPolled = false;
+        Refresh(layer, player);
+
+        allowed = true;
+        Refresh(layer, player);
+        layer.Log.ShouldBeEmpty();
+
+        item.RefreshFilter();
+        Refresh(layer, player);
+        layer.Log.ShouldBe(["in 0"]);
+    }
+
+    [Fact]
     public void RefreshPlayer_should_try_again_when_something_could_not_be_streamed_in()
     {
         var layer = new TestPlayerLayer(new StreamingOptions()) { FreeSlots = 0 };

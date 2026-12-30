@@ -36,23 +36,35 @@ Every streamed item is a component on its own entity, so it takes components, pa
   checked on every update which a player sends.
   `IStreamingService.Update(player)` updates one immediately, for example after a teleport.
 - A player which stands still is skipped while nothing changes near it, and updated anyway every
-  `StreamingOptions.IdleUpdateInterval` (2 s). Players near items with a `Filter` are never skipped.
+  `StreamingOptions.IdleUpdateInterval` (2 s). Players near items with a polled `Filter` are never skipped.
 - An item is in range within its `StreamDistance` in the same virtual world and interior (-1 is every one). Once
   streamed in, it stays until it is `StreamOutMargin` further away.
 - When more is in range than the limit (`MaxStreamedPerPlayer`, `MaxStreamed`), a higher `Priority` wins, then the
   shortest distance. `Filter` excludes items per player.
+- `SetVirtualWorlds(1, 2)` and `SetInteriors(0, 3)` put one item in several. Actors have one virtual world.
 - Spectating players stream around their camera; areas are tested at the player position.
 
 ## Who sees an item
 
 Every item is visible to every player by default, including players which connect later. `HideForAll()` with
 `ShowFor(player)` shows one to chosen players, `HideFor(player)` excludes one player and `ShowForAll()` resets this. A
-change applies from the next update of the player. `Filter` adds a condition of your own.
+change applies on the next server tick. `Filter` adds a condition of your own. It is asked on every update; with
+`IsFilterPolled = false` it is only asked again after `RefreshFilter()`, or every `IdleUpdateInterval`, which is cheaper.
 
 open.mp has actors only for all players at once, so for a dynamic actor the streamer stops the message which shows it
 to a player who may not see it. open.mp still counts that actor as streamed in for the player, including for its limit
 of actors per player, and `Actor.IsStreamedIn` is true for it. The server also only shows an actor within its own
 stream radius, whatever the stream distance of the dynamic actor is.
+
+## Items in an area
+
+Set `Area` to only stream an item to players inside it, such as the furniture of a building which would otherwise be
+seen through its walls. Any dynamic area does, and one area can be used for many items.
+
+```cs
+var house = areas.CreateCuboid(new Vector3(0, 0, 0), new Vector3(20, 15, 6));
+objects.CreateObject(2180, new Vector3(5, 5, 1), Vector3.Zero).Area = house;
+```
 
 ## Limits
 

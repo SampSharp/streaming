@@ -25,6 +25,46 @@ public class LobbySystem : ISystem
     [PlayerCommand("kill")]
     public void Kill(Player player) => player.Health = 0;
 
+    [PlayerCommand("jetpack")]
+    public void Jetpack(Player player) => player.SpecialAction = SpecialAction.UseJetpack;
+
+    private static bool _isLineBuilt;
+
+    // A line of 1000 meters, made on first use. It has priority, so only the stream distance of 600 cuts it off.
+    [PlayerCommand("line")]
+    public void Line(Player player, IStreamingService streaming, IDynamicObjectService objects,
+        IDynamicTextLabelService labels)
+    {
+        var start = Locations.Lobby + new System.Numerics.Vector3(-15, -500, 4);
+
+        if (!_isLineBuilt)
+        {
+            _isLineBuilt = true;
+            for (var meters = 0; meters <= 1000; meters += 5)
+            {
+                var position = start + new System.Numerics.Vector3(0, meters, 0);
+                objects.CreateObject(1271, position, System.Numerics.Vector3.Zero, drawDistance: 600).Priority = 1;
+
+                if (meters % 100 == 0)
+                {
+                    labels.CreateTextLabel($"{meters} m", Color.Yellow, position + new System.Numerics.Vector3(0, 0, 2), 100);
+                }
+            }
+        }
+
+        Teleport(player, streaming, start);
+    }
+
+    [PlayerCommand("max")]
+    public void Max(Player player, IStreamingService streaming, IDynamicObjectService objects, int count)
+    {
+        // The client can hold about 2000 objects of a player.
+        count = Math.Clamp(count, 0, 1900);
+        objects.SetMaxStreamed(player, count);
+        streaming.Update(player);
+        player.SendClientMessage($"At most {count} objects are streamed in for you.");
+    }
+
     [PlayerCommand("scenarios")]
     public void Scenarios(Player player)
     {
@@ -35,6 +75,7 @@ public class LobbySystem : ISystem
         player.SendClientMessage("/areas - circle, sphere, rectangle and polygon with enter and leave messages");
         player.SendClientMessage("/mine - a box only you can see; /barrier - hide or show the barrier north of the lobby for yourself; /edit and /select - edit or click a dynamic object");
         player.SendClientMessage("/world <id> - change virtual world; the objects at the gate are in world 0");
+        player.SendClientMessage("/house - items which are only there inside the cones; /secret - a box by a filter; /worlds - items of virtual worlds 1 and 2");
         player.SendClientMessage("/stats - toggle a counter of what is streamed in");
     }
 
@@ -52,6 +93,12 @@ public class LobbySystem : ISystem
 
     [PlayerCommand("areas")]
     public void Areas(Player player, IStreamingService streaming) => Teleport(player, streaming, Locations.Areas);
+
+    [PlayerCommand("house")]
+    public void House(Player player, IStreamingService streaming) => Teleport(player, streaming, Locations.House - new System.Numerics.Vector3(0, 12, 0));
+
+    [PlayerCommand("worlds")]
+    public void Worlds(Player player, IStreamingService streaming) => Teleport(player, streaming, Locations.Worlds - new System.Numerics.Vector3(0, 8, 0));
 
     [PlayerCommand("world")]
     public void World(Player player, IStreamingService streaming, int id)

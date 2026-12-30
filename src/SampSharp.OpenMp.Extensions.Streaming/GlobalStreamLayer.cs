@@ -4,7 +4,8 @@ namespace SampSharp.Entities.SAMP.Streaming;
 
 /// <summary>
 /// The base type of layers which stream items which exist once for all players. An item is streamed in while it is in
-/// range of at least one player. When more items are in range than the limit allows, the ones with the highest priority
+/// range of at least one player. What is in range of each player is collected in the turn of that player, so the work
+/// is spread like that of the other layers. When more items are in range than the limit allows, the ones with the highest priority
 /// which are nearest to any player are chosen.
 /// </summary>
 /// <typeparam name="TItem">The type of the streamed items.</typeparam>
@@ -13,15 +14,20 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     where TItem : StreamedComponent
     where THandle : class
 {
+    // How far a player may move without being looked at again while nothing else changes.
+    private const float IdleTolerance = 0.5f;
+
     private readonly Dictionary<Player, StreamObserver> _observers = [];
+    private readonly Dictionary<Player, Nearby> _nearby = [];
+    private readonly int _maxSkippedUpdates;
     private readonly Dictionary<TItem, THandle> _streamed = [];
     private readonly IEventDispatcher _eventDispatcher;
     private readonly int _maxStreamInsPerUpdate;
-    private bool _isNearAdded;
+    private bool _isNearUrgent;
 
     // Reused between updates.
     private readonly Dictionary<TItem, float> _best = [];
-    private readonly List<TItem> _nearby = [];
+    private readonly List<TItem> _query = [];
     private readonly List<StreamCandidate<TItem>> _candidates = [];
     private readonly HashSet<TItem> _selected = [];
     private readonly List<TItem> _leaving = [];
@@ -40,6 +46,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
 
         StreamOutMargin = options.StreamOutMargin;
         _maxStreamInsPerUpdate = Math.Max(1, options.MaxStreamInsPerUpdate);
+        _maxSkippedUpdates = options.MaxSkippedUpdates;
         Index = new StreamIndex<TItem>(options);
         Index.Removed += OnItemRemoved;
         Index.Changed += OnItemChanged;
@@ -74,46 +81,68 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     /// <summary>
     /// Gets the players which are being streamed to, with their last snapshot.
     /// </summary>
-    protected IReadOnlyDictionary<Player, StreamObserver> Observers => _observers;
+    protected DictionaryView<Player, StreamObserver> Observers => new(_observers);
 
     /// <summary>
     /// Gets the items which are streamed in.
     /// </summary>
-    protected IReadOnlyDictionary<TItem, THandle> StreamedItems => _streamed;
+    protected DictionaryView<TItem, THandle> StreamedItems => new(_streamed);
 
     /// <inheritdoc />
     public void UpdatePlayer(Player player, in StreamObserver observer)
     {
         ArgumentNullException.ThrowIfNull(player);
         _observers[player] = observer;
+
+        if (!_nearby.TryGetValue(player, out var nearby))
+        {
+            _nearby[player] = nearby = new Nearby();
+        }
+
+        Collect(player, observer, nearby);
     }
 
     /// <inheritdoc />
-    public bool StartAddedItems()
+    public void RefreshPlayer(Player player, in StreamObserver observer)
     {
-        _isNearAdded = false;
-        return Index.TakeAdded();
+        ArgumentNullException.ThrowIfNull(player);
+
+        if (_nearby.TryGetValue(player, out var nearby) && nearby.Skipped < _maxSkippedUpdates && !nearby.HasFilter &&
+            observer.IsCloseTo(nearby.Observer, IdleTolerance) && !HasChanged(nearby))
+        {
+            nearby.Skipped++;
+            return;
+        }
+
+        UpdatePlayer(player, observer);
     }
 
     /// <inheritdoc />
-    public void UpdateForAddedItems(Player player, in StreamObserver observer)
+    public bool StartImmediateUpdates()
+    {
+        _isNearUrgent = false;
+        return Index.TakeUrgent();
+    }
+
+    /// <inheritdoc />
+    public void UpdateImmediately(Player player, in StreamObserver observer)
     {
         ArgumentNullException.ThrowIfNull(player);
 
         var first = new Vector2(observer.ViewPosition.X, observer.ViewPosition.Y);
         var second = first + new Vector2(observer.LookAhead.X, observer.LookAhead.Y);
 
-        if (Index.IsNearAdded(first) || Index.IsNearAdded(second))
+        if (Index.IsNearUrgent(first) || Index.IsNearUrgent(second))
         {
-            _observers[player] = observer;
-            _isNearAdded = true;
+            UpdatePlayer(player, observer);
+            _isNearUrgent = true;
         }
     }
 
     /// <inheritdoc />
-    public void FinishAddedItems()
+    public void FinishImmediateUpdates()
     {
-        if (_isNearAdded)
+        if (_isNearUrgent)
         {
             Update();
         }
@@ -124,6 +153,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     {
         ArgumentNullException.ThrowIfNull(player);
         _observers.Remove(player);
+        _nearby.Remove(player);
     }
 
     /// <inheritdoc />
@@ -143,21 +173,19 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
         Index.FollowAttachments();
         _best.Clear();
 
-        foreach (var (player, observer) in _observers)
+        foreach (var (player, nearby) in _nearby)
         {
-            _nearby.Clear();
-            Index.Query(observer.ViewPosition, StreamOutMargin + observer.LookAhead.Length(), _nearby);
-
-            foreach (var item in _nearby)
+            // Something changed here since the turn of this player.
+            if (HasChanged(nearby))
             {
-                if (!item.IsAvailableTo(player, observer))
-                {
-                    continue;
-                }
+                Collect(player, nearby.Observer, nearby);
+            }
 
+            foreach (var (item, itemDistance) in nearby.Items)
+            {
+                var distance = itemDistance;
                 var isStreamedIn = _streamed.ContainsKey(item);
-                var distance = observer.DistanceTo(item.Position);
-                if (distance > item.StreamDistance + (isStreamedIn ? StreamOutMargin : 0))
+                if (item.Index is null || distance > item.StreamDistance + (isStreamedIn ? StreamOutMargin : 0))
                 {
                     continue;
                 }
@@ -206,7 +234,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
             }
         }
 
-        _candidates.RemoveAll(x => _streamed.ContainsKey(x.Item));
+        StreamCandidate<TItem>.RemoveStreamed(_candidates, _streamed);
         _candidates.Sort(StreamCandidate<TItem>.Order);
 
         var created = 0;
@@ -230,6 +258,15 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
                 OnStreamedIn(item);
             }
         }
+    }
+
+    /// <summary>
+    /// Gets the items which were in range of a player, or within the stream out margin of it, when the player was last
+    /// looked at, each with its distance. Destroyed items may still be in it.
+    /// </summary>
+    protected IReadOnlyList<(TItem Item, float Distance)> GetNearby(Player player)
+    {
+        return _nearby.TryGetValue(player, out var nearby) ? nearby.Items : [];
     }
 
     /// <summary>
@@ -298,11 +335,51 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     {
     }
 
+    private void Collect(Player player, in StreamObserver observer, Nearby nearby)
+    {
+        nearby.Observer = observer;
+        nearby.Version = Index.Version;
+        nearby.Skipped = 0;
+        nearby.HasFilter = false;
+        nearby.Items.Clear();
+
+        _query.Clear();
+        Index.Query(observer.ViewPosition, StreamOutMargin + observer.LookAhead.Length(), _query);
+
+        foreach (var item in _query)
+        {
+            nearby.HasFilter |= item.HasPolledFilter;
+
+            var distance = observer.DistanceTo(item.Position);
+            if (distance <= item.StreamDistance + StreamOutMargin && item.IsAvailableTo(player, observer))
+            {
+                nearby.Items.Add((item, distance));
+            }
+        }
+    }
+
+    private bool HasChanged(Nearby nearby)
+    {
+        var view = nearby.Observer.ViewPosition;
+        var first = new Vector2(view.X, view.Y);
+        var second = first + new Vector2(nearby.Observer.LookAhead.X, nearby.Observer.LookAhead.Y);
+        return Index.HasChangedSince(nearby.Version, first) || Index.HasChangedSince(nearby.Version, second);
+    }
+
     private void OnItemRemoved(TItem item)
     {
         if (_streamed.Remove(item, out var handle))
         {
             StreamOut(item, handle);
         }
+    }
+
+    private sealed class Nearby
+    {
+        public StreamObserver Observer { get; set; }
+        public long Version { get; set; }
+        public int Skipped { get; set; }
+        public bool HasFilter { get; set; }
+        public List<(TItem Item, float Distance)> Items { get; } = [];
     }
 }

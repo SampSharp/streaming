@@ -201,7 +201,7 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
     {
         foreach (var (item, actor) in StreamedItems)
         {
-            var restricted = !item.IsVisibleToEveryone || item.Interior != -1 || item.Filter is not null;
+            var restricted = item.IsRestricted;
             if (!restricted && !(_hidden.TryGetValue(item, out var hidden) && hidden.Count > 0))
             {
                 continue;

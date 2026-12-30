@@ -5,7 +5,7 @@ namespace SampSharp.Entities.SAMP.Streaming;
 /// <summary>
 /// An area which reports players entering and leaving it. Boundaries are part of the area.
 /// </summary>
-public abstract class DynamicArea : StreamedComponent
+public abstract class DynamicArea : StreamedComponent, IStreamArea
 {
     private readonly float _radius;
 
