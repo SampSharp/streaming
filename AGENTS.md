@@ -18,15 +18,20 @@
 
 - The item is a `StreamedComponent` which a service adds to a new entity, with an optional parent.
 - Its layer derives from `PlayerStreamLayer` or `GlobalStreamLayer` and is added with `AddStreamLayer<T>()`.
+- Check the room in the pool of the server before creating anything (`GetFreeSlots` or `FreeSlots`): open.mp returns
+  nothing when a pool is full, and SampSharp crashes on that.
+- Override `FollowsNatively` when the client moves the streamed instances of an attached item itself.
+- The base raises the stream events. A `GlobalStreamLayer` calls `RaiseStreamIn` and `RaiseStreamOut` itself, when a
+  player starts and stops seeing the item.
 - Keep native calls behind `IWorldService` or another interface, so the layer can be tested without a server.
 
 ## SampSharp events
 
 - Pass **entity identifiers** (`item.Entity`) to `IEventDispatcher.Invoke`, not components: a handler which asks for a
   component fails with an `InvalidCastException` otherwise.
-- A handler of a SampSharp event must declare the value types exactly as SampSharp passes them
-  (`OnPlayerInteriorChange` passes `uint`).
-- Test events through the real dispatcher (`RealEvents`); a fake dispatcher does not catch either mistake.
+- A handler which asks for a component of another type is skipped. `OnDynamicStreamIn` relies on this.
+- SampSharp converts numbers and enums to the type the handler declares.
+- Test events through the real dispatcher (`RealEvents`); a fake dispatcher does not catch mistakes in arguments.
 
 ## Code conventions
 

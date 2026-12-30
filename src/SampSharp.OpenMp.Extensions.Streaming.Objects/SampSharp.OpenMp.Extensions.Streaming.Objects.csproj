@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>Streamed objects for SampSharp.</Description>
     <RootNamespace>SampSharp.Entities.SAMP.Streaming</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

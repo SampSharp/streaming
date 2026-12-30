@@ -6,8 +6,8 @@ namespace SampSharp.Entities.SAMP.Streaming;
 /// Creates dynamic actors. Destroy an actor with <see cref="Component.Destroy" /> or by destroying its entity.
 /// </summary>
 /// <remarks>
-/// Events: <c>OnDynamicActorStreamIn(DynamicActor)</c> and
-/// <c>OnPlayerGiveDamageDynamicActor(Player, DynamicActor, float, uint, BodyPart)</c>.
+/// Events: <c>OnPlayerGiveDamageDynamicActor(Player, DynamicActor, float, uint, BodyPart)</c>, and
+/// <c>OnDynamicStreamIn</c> and <c>OnDynamicStreamOut</c> with a <see cref="DynamicActor" /> and a <see cref="Player" />.
 /// </remarks>
 public interface IDynamicActorService
 {
@@ -28,4 +28,9 @@ public interface IDynamicActorService
     /// Gets the actor which currently represents a dynamic actor, or <see langword="null" /> if no player is near it.
     /// </summary>
     Actor? GetActor(DynamicActor dynamicActor);
+
+    /// <summary>
+    /// Gets the dynamic actor which an actor represents, such as <c>Player.TargetActor</c>, or <see langword="null" />.
+    /// </summary>
+    DynamicActor? GetDynamicActor(Actor actor);
 }

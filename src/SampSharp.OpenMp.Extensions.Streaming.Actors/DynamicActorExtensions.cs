@@ -21,6 +21,7 @@ public static class DynamicActorExtensions
                 services.Configure(configure);
             }
 
+            services.TryAddSingleton<IActorCapacity, ActorCapacity>();
             services.AddStreamLayer<DynamicActorStreamer>();
             services.TryAddSingleton<IDynamicActorService>(x => x.GetRequiredService<DynamicActorStreamer>());
 

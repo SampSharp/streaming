@@ -84,11 +84,45 @@ public class DynamicAreaStreamerTests
     }
 
     [Fact]
-    public void An_area_cannot_be_moved()
+    public void Hiding_an_area_from_a_player_inside_should_raise_leave()
     {
         var area = _streamer.CreateCircle(Vector2.Zero, 5);
+        MoveTo(0);
 
-        Should.Throw<NotSupportedException>(() => area.Position = Vector3.One);
+        area.HideFor(_player);
+        MoveTo(0);
+
+        _events.Names.ShouldBe(["OnPlayerEnterDynamicArea", "OnPlayerLeaveDynamicArea"]);
+    }
+
+    [Fact]
+    public void A_moved_area_should_be_tested_at_its_new_position()
+    {
+        var area = _streamer.CreateRectangle(new Vector2(-5, -5), new Vector2(5, 5));
+        MoveTo(0);
+
+        area.Position = new Vector3(100, 0, 0);
+        MoveTo(0);
+        area.Contains(new Vector3(104, 0, 0)).ShouldBeTrue();
+
+        MoveTo(100);
+
+        _events.Names.ShouldBe(["OnPlayerEnterDynamicArea", "OnPlayerLeaveDynamicArea", "OnPlayerEnterDynamicArea"]);
+    }
+
+    [Fact]
+    public void An_attached_area_should_follow_its_target()
+    {
+        var target = _entities.AddPlayer(new Vector3(50, 0, 0));
+        var area = _streamer.CreateCircle(Vector2.Zero, 5);
+        area.AttachTo(target);
+        MoveTo(50);
+
+        target.Position = new Vector3(200, 0, 0);
+        _streamer.Update();
+        MoveTo(50);
+
+        _events.Names.ShouldBe(["OnPlayerEnterDynamicArea", "OnPlayerLeaveDynamicArea"]);
     }
 
     [Fact]

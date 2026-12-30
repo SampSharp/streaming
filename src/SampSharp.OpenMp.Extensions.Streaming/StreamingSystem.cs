@@ -67,7 +67,7 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
             return;
         }
 
-        var observer = StreamObserver.FromPlayer(player);
+        var observer = StreamObserver.FromPlayer(player, _options.LookAhead);
         foreach (var layer in _layers)
         {
             layer.UpdatePlayer(player, observer);
@@ -78,6 +78,11 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
     public void OnPlayerDisconnect(Player player, DisconnectReason reason)
     {
         Remove(player);
+
+        foreach (var layer in _layers)
+        {
+            layer.ForgetPlayer(player);
+        }
 
         // Don't update the player again in this cycle.
         if (_players is not null)

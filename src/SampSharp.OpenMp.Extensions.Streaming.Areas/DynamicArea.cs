@@ -9,19 +9,20 @@ public abstract class DynamicArea : StreamedComponent
 {
     private readonly float _radius;
 
+    // Where the shape was created. Its coordinates are relative to this.
+    private protected Vector3 Origin { get; }
+
     private protected DynamicArea(Vector3 center, float radius) : base(center, radius)
     {
         _radius = radius;
+        Origin = center;
     }
 
     /// <summary>
-    /// Gets the center of the bounds of the area. An area cannot be moved.
+    /// Gets how far the area has moved since it was created. Set <see cref="StreamedComponent.Position" /> or attach the
+    /// area to move it; a height range moves along.
     /// </summary>
-    public override Vector3 Position
-    {
-        get => base.Position;
-        set => throw new NotSupportedException("An area cannot be moved. Destroy it and create a new one.");
-    }
+    public Vector3 Offset => Position - Origin;
 
     /// <inheritdoc />
     protected override float BoundsRadius => _radius;
@@ -29,7 +30,12 @@ public abstract class DynamicArea : StreamedComponent
     /// <summary>
     /// Determines whether a point is inside the area.
     /// </summary>
-    public abstract bool Contains(Vector3 point);
+    public bool Contains(Vector3 point)
+    {
+        return ContainsAtOrigin(point - Offset);
+    }
+
+    private protected abstract bool ContainsAtOrigin(Vector3 point);
 
     private protected static void ValidateRange(float min, float max)
     {

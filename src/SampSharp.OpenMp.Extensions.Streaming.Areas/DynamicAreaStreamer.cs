@@ -9,7 +9,7 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
     private readonly IEventDispatcher _eventDispatcher;
 
     public DynamicAreaStreamer(IEntityManager entityManager, IEventDispatcher eventDispatcher, IOptions<StreamingOptions> options)
-        : base(options.Value)
+        : base(options.Value, eventDispatcher)
     {
         _entityManager = entityManager;
         _eventDispatcher = eventDispatcher;
@@ -17,6 +17,9 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
 
     // Areas are exact.
     protected override float StreamOutMargin => 0;
+
+    // Nothing is created for an area.
+    protected override int MaxStreamInsPerUpdate => int.MaxValue;
 
     public DynamicCircle CreateCircle(Vector2 center, float radius, int virtualWorld = -1, int interior = -1, EntityId parent = default)
     {

@@ -5,6 +5,7 @@ namespace SampSharp.Entities.SAMP.Streaming;
 
 internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, PlayerObject>, IDynamicObjectService
 {
+    private readonly IObjectCapacity _capacity;
     private readonly IEntityManager _entityManager;
     private readonly IEventDispatcher _eventDispatcher;
     private readonly DynamicObjectOptions _options;
@@ -12,15 +13,20 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
     private readonly IWorldService _worldService;
     private readonly HashSet<DynamicObject> _moving = [];
 
+    // Objects which are attached to other objects, and to which player object each of their instances is attached.
+    private readonly HashSet<DynamicObject> _children = [];
+    private readonly Dictionary<PlayerObject, PlayerObject> _parents = [];
+
     public DynamicObjectStreamer(IEntityManager entityManager, IWorldService worldService, IEventDispatcher eventDispatcher,
-        TimeProvider timeProvider, IOptions<StreamingOptions> streamingOptions, IOptions<DynamicObjectOptions> options)
-        : base(streamingOptions.Value)
+        TimeProvider timeProvider, IOptions<StreamingOptions> streamingOptions, IOptions<DynamicObjectOptions> options, IObjectCapacity capacity)
+        : base(streamingOptions.Value, eventDispatcher)
     {
         _entityManager = entityManager;
         _worldService = worldService;
         _eventDispatcher = eventDispatcher;
         _timeProvider = timeProvider;
         _options = options.Value;
+        _capacity = capacity;
     }
 
     protected override int MaxStreamed => _options.MaxStreamedPerPlayer;
@@ -50,8 +56,64 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
         return GetHandle(player, dynamicObject);
     }
 
+    public DynamicObject? GetDynamicObject(Player player, PlayerObject playerObject)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(playerObject);
+        return FindItem(player, x => ReferenceEquals(x, playerObject));
+    }
+
+    public bool Edit(Player player, DynamicObject dynamicObject)
+    {
+        if (Pin(player, dynamicObject) is not { } playerObject)
+        {
+            return false;
+        }
+
+        player.Edit(playerObject);
+        return true;
+    }
+
+    public void CancelEdit(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        player.CancelEdit();
+        EndEdit(player);
+    }
+
+    public bool AttachCamera(Player player, DynamicObject dynamicObject)
+    {
+        if (Pin(player, dynamicObject) is not { } playerObject)
+        {
+            return false;
+        }
+
+        player.AttachCameraToObject(playerObject);
+        return true;
+    }
+
+    public void DetachCamera(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        player.PutCameraBehindPlayer();
+        Unpin(player);
+    }
+
+    internal void EndEdit(Player player)
+    {
+        Unpin(player);
+    }
+
+    protected override int GetFreeSlots(Player player)
+    {
+        return _capacity.GetFreeSlots(player);
+    }
+
     public override void Update()
     {
+        base.Update();
+        AttachChildren();
+
         foreach (var item in _moving.ToArray())
         {
             // An event handler for an earlier object may have destroyed or stopped this one.
@@ -73,6 +135,7 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
             player.Entity);
 
         Apply(target, item);
+        Attach(player, target, item);
 
         if (item.IsMoving && !item.HasArrived)
         {
@@ -84,6 +147,8 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
 
     protected override void StreamOut(Player player, DynamicObject item, PlayerObject handle)
     {
+        _parents.Remove(handle);
+
         // The player object may already be destroyed with the entity of the player.
         if (handle.IsComponentAlive)
         {
@@ -91,18 +156,9 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
         }
     }
 
-    protected override void OnStreamedIn(Player player, DynamicObject item)
-    {
-        _eventDispatcher.Invoke("OnDynamicObjectStreamIn", item.Entity, player.Entity);
-    }
-
-    protected override void OnStreamedOut(Player player, DynamicObject item)
-    {
-        _eventDispatcher.Invoke("OnDynamicObjectStreamOut", item.Entity, player.Entity);
-    }
-
     protected override void OnItemRemoved(DynamicObject item)
     {
+        _children.Remove(item);
         _moving.Remove(item);
         base.OnItemRemoved(item);
     }
@@ -112,6 +168,18 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
         if (property == StreamedProperty.Movement)
         {
             _moving.Add(item);
+        }
+
+        if (property == StreamedProperty.Attachment)
+        {
+            if (item.AttachedTo is DynamicObject)
+            {
+                _children.Add(item);
+            }
+            else
+            {
+                _children.Remove(item);
+            }
         }
 
         foreach (var (player, handle) in GetViewers(item).ToArray())
@@ -127,10 +195,49 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
                 case StreamedProperty.Movement:
                     handle.Move(item.MoveTarget, item.MoveSpeed, item.MoveTargetRotation);
                     break;
+                case StreamedProperty.Attachment:
+                case StreamedProperty.Model:
                 case StreamedProperty.Rotation:
                     // Creating the object again is the only way to set a rotation exactly as given.
                     Recreate(player, item);
                     break;
+            }
+        }
+    }
+
+    private void Attach(Player player, PlayerObject target, DynamicObject item)
+    {
+        switch (item.AttachedTo)
+        {
+            case Player other:
+                target.AttachTo(other, item.AttachmentOffset, item.AttachmentRotation);
+                break;
+            case Vehicle vehicle:
+                target.AttachTo(vehicle, item.AttachmentOffset, item.AttachmentRotation);
+                break;
+            case DynamicObject parent when GetHandle(player, parent) is { } handle:
+                target.AttachTo(handle, item.AttachmentOffset, item.AttachmentRotation, item.SyncRotation);
+                _parents[target] = handle;
+                break;
+        }
+    }
+
+    // The parent can stream in or out, or be created again, at another moment than the child.
+    private void AttachChildren()
+    {
+        foreach (var child in _children)
+        {
+            if (child.AttachedTo is not DynamicObject parent)
+            {
+                continue;
+            }
+
+            foreach (var (player, handle) in GetViewers(child).ToArray())
+            {
+                if (!ReferenceEquals(_parents.GetValueOrDefault(handle), GetHandle(player, parent)))
+                {
+                    Recreate(player, child);
+                }
             }
         }
     }

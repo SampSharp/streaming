@@ -3,22 +3,34 @@
     <File Path=".editorconfig" />
     <File Path=".gitignore" />
     <File Path="AGENTS.md" />
+    <File Path="CHANGELOG.md" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
     <File Path="LICENSE" />
     <File Path="README.md" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/SampSharp.OpenMp.Extensions.Streaming.Benchmarks/SampSharp.OpenMp.Extensions.Streaming.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/SampSharp.OpenMp.Extensions.Streaming/SampSharp.OpenMp.Extensions.Streaming.csproj" />
     <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.Objects/SampSharp.OpenMp.Extensions.Streaming.Objects.csproj" />
     <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.Actors/SampSharp.OpenMp.Extensions.Streaming.Actors.csproj" />
     <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.Areas/SampSharp.OpenMp.Extensions.Streaming.Areas.csproj" />
+    <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.MapIcons/SampSharp.OpenMp.Extensions.Streaming.MapIcons.csproj" />
+    <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.Checkpoints/SampSharp.OpenMp.Extensions.Streaming.Checkpoints.csproj" />
+    <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.TextLabels/SampSharp.OpenMp.Extensions.Streaming.TextLabels.csproj" />
+    <Project Path="src/SampSharp.OpenMp.Extensions.Streaming.Pickups/SampSharp.OpenMp.Extensions.Streaming.Pickups.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Tests/SampSharp.OpenMp.Extensions.Streaming.Tests.csproj" />
     <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Objects.Tests/SampSharp.OpenMp.Extensions.Streaming.Objects.Tests.csproj" />
     <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Actors.Tests/SampSharp.OpenMp.Extensions.Streaming.Actors.Tests.csproj" />
     <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Areas.Tests/SampSharp.OpenMp.Extensions.Streaming.Areas.Tests.csproj" />
+    <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Pickups.Tests/SampSharp.OpenMp.Extensions.Streaming.Pickups.Tests.csproj" />
+    <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.TextLabels.Tests/SampSharp.OpenMp.Extensions.Streaming.TextLabels.Tests.csproj" />
+    <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.Checkpoints.Tests/SampSharp.OpenMp.Extensions.Streaming.Checkpoints.Tests.csproj" />
+    <Project Path="test/SampSharp.OpenMp.Extensions.Streaming.MapIcons.Tests/SampSharp.OpenMp.Extensions.Streaming.MapIcons.Tests.csproj" />
     <Project Path="test/TestMode.Streaming/TestMode.Streaming.csproj" />
   </Folder>
 </Solution>

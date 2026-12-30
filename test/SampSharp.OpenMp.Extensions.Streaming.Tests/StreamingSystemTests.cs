@@ -83,6 +83,7 @@ public class StreamingSystemTests
 
         _layer.Updated.ShouldBe([first]);
         _layer.Removed.ShouldBe([second]);
+        _layer.Forgotten.ShouldBe([second]);
     }
 
     [Fact]
@@ -125,6 +126,10 @@ public class StreamingSystemTests
         public void UpdatePlayer(Player player, in StreamObserver observer) => Updated.Add(player);
 
         public void RemovePlayer(Player player) => Removed.Add(player);
+
+        public List<Player> Forgotten { get; } = [];
+
+        public void ForgetPlayer(Player player) => Forgotten.Add(player);
 
         public void Update() => Updates++;
     }

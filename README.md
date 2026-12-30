@@ -5,10 +5,14 @@ the streamer plugin. Define more objects and actors than the game allows: player
 
 | Package | Contents |
 |---|---|
-| `SampSharp.OpenMp.Extensions.Streaming` | Loose quadtree, stream-in and stream-out by distance, limit and priority, update scheduling |
+| `SampSharp.OpenMp.Extensions.Streaming` | Quadtree, stream-in and stream-out by distance, limit and priority, update scheduling |
 | `SampSharp.OpenMp.Extensions.Streaming.Objects` | Dynamic objects (per player), with materials and movement |
 | `SampSharp.OpenMp.Extensions.Streaming.Actors` | Dynamic actors (shared by all players) |
 | `SampSharp.OpenMp.Extensions.Streaming.Areas` | Areas with enter and leave events |
+| `SampSharp.OpenMp.Extensions.Streaming.Pickups` | Dynamic pickups (shared, hidden per player) |
+| `SampSharp.OpenMp.Extensions.Streaming.TextLabels` | Dynamic 3D text labels (per player) |
+| `SampSharp.OpenMp.Extensions.Streaming.Checkpoints` | Dynamic checkpoints and race checkpoints |
+| `SampSharp.OpenMp.Extensions.Streaming.MapIcons` | Dynamic map icons |
 
 ```cs
 public void Initialize(IStartupContext context)
@@ -16,7 +20,11 @@ public void Initialize(IStartupContext context)
     context.UseEntities()
         .UseDynamicObjects()
         .UseDynamicActors()
-        .UseDynamicAreas();
+        .UseDynamicAreas()
+        .UseDynamicPickups()
+        .UseDynamicTextLabels()
+        .UseDynamicCheckpoints()
+        .UseDynamicMapIcons();
 }
 ```
 
@@ -32,6 +40,41 @@ Every streamed item is a component on its own entity, so it takes components, pa
   shortest distance. `Filter` excludes items per player.
 - Spectating players stream around their camera; areas are tested at the player position.
 
+## Who sees an item
+
+Every item except an actor is visible to every player by default, including players which connect later. `HideForAll()` with
+`ShowFor(player)` shows one to chosen players, `HideFor(player)` excludes one player and `ShowForAll()` resets this. A
+change applies from the next update of the player. `Filter` adds a condition of your own.
+
+Actors are always visible to every player in their virtual world, because open.mp only has actors for all players at
+once; `ShowFor`, `HideFor` and `HideForAll` throw for them (see
+[issue 9](https://github.com/SampSharp/streaming/issues/9)). The server also only shows an actor within its own stream
+radius, whatever the stream distance of the dynamic actor is.
+
+## Limits
+
+- When the object or actor pool of the server is full, nothing more is streamed in until there is room.
+- A layer creates at most `StreamingOptions.MaxStreamInsPerUpdate` items in one update of a player (100 by default),
+  highest priority and nearest first.
+- The position of a moving player is predicted `StreamingOptions.LookAhead` ahead (500 ms by default), so items in front
+  of a fast vehicle appear earlier.
+- `IDynamicObjectService.SetMaxStreamed(player, max)` overrides the maximum number of objects of one player.
+
+
+## Attachments
+
+Every item has `AttachTo(player | vehicle | streamed item, offset)` and `Detach()`. Objects (also with a rotation) and text
+labels are attached in the client too, so they move smoothly. Other items are moved by the server once per update, with
+an offset in world axes. Changing the position detaches an item, and an item stays where its destroyed target was.
+
+
+## Events
+
+`OnDynamicStreamIn(item, Player)` and `OnDynamicStreamOut(item, Player)` are raised for every item except an area. Ask for
+`StreamedComponent` to receive all of them, or for `DynamicObject` or `DynamicActor` to receive one type. Areas raise
+`OnPlayerEnterDynamicArea` and `OnPlayerLeaveDynamicArea` instead. Destroying an item or a player disconnecting raises
+neither.
+
 ## Test mode
 
 Join `127.0.0.1:7777` after starting the server, then type `/scenarios`.
@@ -45,3 +88,8 @@ Add `-p:OpenMpPort=7778` when the port is taken.
 ## Building
 
 .NET SDK 10 or later. `build.cmd` (Windows) and `build.sh` (Linux) take `build`, `test`, `publish` and `clean`.
+
+## Releasing
+
+Pushing a tag such as `0.1.0` publishes the packages to NuGet with Trusted Publishing and drafts a GitHub release. Add
+changes to `CHANGELOG.md`.

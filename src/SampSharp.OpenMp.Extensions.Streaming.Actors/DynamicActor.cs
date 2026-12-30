@@ -3,9 +3,10 @@ using System.Numerics;
 namespace SampSharp.Entities.SAMP.Streaming;
 
 /// <summary>
-/// An actor which exists while a player is near it. Actors exist once for all players, so an actor is in one virtual
-/// world, and <see cref="StreamedComponent.Interior" /> and <see cref="StreamedComponent.Filter" /> only decide which
-/// players keep it in existence.
+/// An actor which exists while a player is near it. open.mp has actors only for all players at once: it shows an actor
+/// to every player in its virtual world within the stream radius of the server, so an actor cannot be shown to or hidden
+/// from a single player. <see cref="StreamedComponent.Interior" /> and <see cref="StreamedComponent.Filter" /> only decide
+/// which players keep it in existence.
 /// </summary>
 public class DynamicActor : StreamedComponent
 {
@@ -94,10 +95,24 @@ public class DynamicActor : StreamedComponent
         NotifyChanged(StreamedProperty.Movement);
     }
 
+    /// <summary>Not supported: actors are visible to every player.</summary>
+    public override void ShowFor(Player player) => throw PerPlayerNotSupported();
+
+    /// <summary>Not supported: actors are visible to every player.</summary>
+    public override void HideFor(Player player) => throw PerPlayerNotSupported();
+
+    /// <summary>Not supported: set <see cref="StreamedComponent.IsEnabled" /> to hide an actor from every player.</summary>
+    public override void HideForAll() => throw PerPlayerNotSupported();
+
     /// <inheritdoc />
     protected override void ValidateVirtualWorld(int virtualWorld)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(virtualWorld);
+    }
+
+    private static NotSupportedException PerPlayerNotSupported()
+    {
+        return new NotSupportedException("open.mp cannot show or hide an actor for a single player. Use virtual worlds.");
     }
 }
 

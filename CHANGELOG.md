@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+First version.
+
+- Streaming by distance, limit and priority, with a quadtree. Updates are spread over the server ticks.
+- Dynamic objects, actors, areas, pickups, 3D text labels, checkpoints, race checkpoints and map icons, each an entity.
+- Visibility per player, including players which connect later.
+- Stream events, area enter and leave events, and the events of the streamed items.
+- Attachments, movable areas, moving objects, and editing, selecting and shooting of dynamic objects.
+- Full pools are handled, creations per update are limited and fast players stream ahead.

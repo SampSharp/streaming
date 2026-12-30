@@ -9,7 +9,14 @@ public abstract class StreamedComponent : Component
 {
     private Vector3 _position;
     private float _streamDistance;
+    private int _priority;
     private int _virtualWorld = -1;
+    private bool _visibleByDefault = true;
+
+    // The players for which the visibility differs from the default.
+    private HashSet<Player>? _exceptions;
+
+    private Func<Vector3>? _follow;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StreamedComponent" /> class.
@@ -34,6 +41,7 @@ public abstract class StreamedComponent : Component
         set
         {
             ValidatePosition(value);
+            Detach();
             _position = value;
             InvalidateBounds();
             NotifyChanged(StreamedProperty.Position);
@@ -78,7 +86,18 @@ public abstract class StreamedComponent : Component
     /// Gets or sets the priority. When more items are in range than the limit allows, items with a higher priority are
     /// streamed in first; items of equal priority by distance.
     /// </summary>
-    public int Priority { get; set; }
+    public int Priority
+    {
+        get => _priority;
+        set
+        {
+            if (_priority != value)
+            {
+                _priority = value;
+                Index?.UpdatePriority(this);
+            }
+        }
+    }
 
     /// <summary>
     /// Gets or sets a value indicating whether the item is streamed in at all.
@@ -89,6 +108,163 @@ public abstract class StreamedComponent : Component
     /// Gets or sets a filter which decides per player whether the item may be streamed in.
     /// </summary>
     public Func<Player, bool>? Filter { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether every player, also one which connects later, may see the item.
+    /// </summary>
+    public bool IsVisibleToEveryone => _visibleByDefault && _exceptions is not { Count: > 0 };
+
+    /// <summary>
+    /// Determines whether a player may see the item. Distance, virtual world and interior are not considered.
+    /// </summary>
+    public bool IsVisibleTo(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return _visibleByDefault != (_exceptions?.Contains(player) ?? false);
+    }
+
+    /// <summary>
+    /// Makes the item visible to a player. Like the other changes of visibility, this applies from the next update of
+    /// the player; see <see cref="IStreamingService.Update" />.
+    /// </summary>
+    public virtual void ShowFor(Player player)
+    {
+        SetVisibility(player, true);
+    }
+
+    /// <summary>
+    /// Hides the item from a player.
+    /// </summary>
+    public virtual void HideFor(Player player)
+    {
+        SetVisibility(player, false);
+    }
+
+    /// <summary>
+    /// Makes the item visible to every player, also to players which connect later. This is the default.
+    /// </summary>
+    public virtual void ShowForAll()
+    {
+        _visibleByDefault = true;
+        _exceptions = null;
+    }
+
+    /// <summary>
+    /// Hides the item from every player, also from players which connect later. Use <see cref="ShowFor" /> to choose
+    /// who sees it.
+    /// </summary>
+    public virtual void HideForAll()
+    {
+        _visibleByDefault = false;
+        _exceptions = null;
+    }
+
+    /// <summary>
+    /// Gets what the item is attached to, or <see langword="null" />.
+    /// </summary>
+    public Component? AttachedTo { get; private set; }
+
+    /// <summary>
+    /// Gets the offset from the position of what the item is attached to.
+    /// </summary>
+    public Vector3 AttachmentOffset { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client moves the streamed instances along with what the item is attached to.
+    /// Otherwise they are moved by the server once per update.
+    /// </summary>
+    protected virtual bool FollowsNatively => false;
+
+    /// <summary>
+    /// Attaches the item to a player, so it follows the player until <see cref="Detach" /> or a change of
+    /// <see cref="Position" />. The offset is in world axes, except where the client moves the item itself.
+    /// </summary>
+    public void AttachTo(Player target, Vector3 offset = default)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        Attach(target, () => target.Position, offset);
+    }
+
+    /// <summary>
+    /// Attaches the item to a vehicle.
+    /// </summary>
+    public void AttachTo(Vehicle target, Vector3 offset = default)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        Attach(target, () => target.Position, offset);
+    }
+
+    /// <summary>
+    /// Attaches the item to another streamed item.
+    /// </summary>
+    public void AttachTo(StreamedComponent target, Vector3 offset = default)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        for (Component? x = target; x is StreamedComponent streamed; x = streamed.AttachedTo)
+        {
+            if (ReferenceEquals(streamed, this))
+            {
+                throw new ArgumentException("An item cannot be attached to itself, also not indirectly.", nameof(target));
+            }
+        }
+
+        Attach(target, () => target.Position, offset);
+    }
+
+    /// <summary>
+    /// Detaches the item, which stays where it is.
+    /// </summary>
+    public void Detach()
+    {
+        if (AttachedTo is null)
+        {
+            return;
+        }
+
+        AttachedTo = null;
+        _follow = null;
+        Index?.SetAttached(this, false);
+        NotifyChanged(StreamedProperty.Attachment);
+    }
+
+    internal void Follow()
+    {
+        if (AttachedTo is not { IsComponentAlive: true } || _follow is null)
+        {
+            Detach();
+            return;
+        }
+
+        var position = _follow() + AttachmentOffset;
+        if (position == _position)
+        {
+            return;
+        }
+
+        ValidatePosition(position);
+        _position = position;
+        InvalidateBounds();
+
+        if (!FollowsNatively)
+        {
+            NotifyChanged(StreamedProperty.Position);
+        }
+    }
+
+    private void Attach(Component target, Func<Vector3> position, Vector3 offset)
+    {
+        ValidatePosition(offset);
+
+        AttachedTo = target;
+        AttachmentOffset = offset;
+        _follow = position;
+        _position = position() + offset;
+
+        Index?.SetAttached(this, true);
+        InvalidateBounds();
+        NotifyChanged(StreamedProperty.Attachment);
+    }
 
     internal IStreamIndex? Index { get; set; }
 
@@ -108,9 +284,32 @@ public abstract class StreamedComponent : Component
     internal bool IsAvailableTo(Player player, in StreamObserver observer)
     {
         return IsEnabled &&
+               IsVisibleTo(player) &&
                (VirtualWorld == -1 || VirtualWorld == observer.VirtualWorld) &&
                (Interior == -1 || Interior == observer.Interior) &&
                (Filter is null || Filter(player));
+    }
+
+    /// <summary>
+    /// Drops what is kept for a player which left the server.
+    /// </summary>
+    internal void Forget(Player player)
+    {
+        _exceptions?.Remove(player);
+    }
+
+    private void SetVisibility(Player player, bool visible)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        if (visible == _visibleByDefault)
+        {
+            _exceptions?.Remove(player);
+        }
+        else
+        {
+            (_exceptions ??= []).Add(player);
+        }
     }
 
     /// <summary>

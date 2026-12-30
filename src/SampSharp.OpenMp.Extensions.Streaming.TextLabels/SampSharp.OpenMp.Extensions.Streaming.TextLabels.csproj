@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Streamed 3D text labels for SampSharp.</Description>
+    <RootNamespace>SampSharp.Entities.SAMP.Streaming</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../SampSharp.OpenMp.Extensions.Streaming/SampSharp.OpenMp.Extensions.Streaming.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SampSharp.OpenMp.Extensions.Streaming.TextLabels.Tests" />
+  </ItemGroup>
+
+</Project>

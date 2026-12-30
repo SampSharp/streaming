@@ -21,8 +21,7 @@ public class DynamicRectangle : DynamicArea
     /// <summary>Gets the corner with the highest coordinates.</summary>
     public Vector2 Max { get; }
 
-    /// <inheritdoc />
-    public override bool Contains(Vector3 point)
+    private protected override bool ContainsAtOrigin(Vector3 point)
     {
         return point.X >= Min.X && point.X <= Max.X && point.Y >= Min.Y && point.Y <= Max.Y;
     }
@@ -46,9 +45,8 @@ public class DynamicCuboid : DynamicRectangle
     /// <summary>Gets the highest height.</summary>
     public float MaxZ { get; }
 
-    /// <inheritdoc />
-    public override bool Contains(Vector3 point)
+    private protected override bool ContainsAtOrigin(Vector3 point)
     {
-        return point.Z >= MinZ && point.Z <= MaxZ && base.Contains(point);
+        return point.Z >= MinZ && point.Z <= MaxZ && base.ContainsAtOrigin(point);
     }
 }

@@ -18,5 +18,11 @@ public enum StreamedProperty
     Appearance,
 
     /// <summary>The movement.</summary>
-    Movement
+    Movement,
+
+    /// <summary>The model.</summary>
+    Model,
+
+    /// <summary>What the item is attached to.</summary>
+    Attachment
 }

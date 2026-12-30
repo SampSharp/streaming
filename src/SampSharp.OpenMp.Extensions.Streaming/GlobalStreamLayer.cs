@@ -15,16 +15,30 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
 {
     private readonly Dictionary<Player, StreamObserver> _observers = [];
     private readonly Dictionary<TItem, THandle> _streamed = [];
+    private readonly IEventDispatcher _eventDispatcher;
+    private readonly int _maxStreamInsPerUpdate;
+
+    // Reused between updates.
+    private readonly Dictionary<TItem, float> _best = [];
+    private readonly List<TItem> _nearby = [];
+    private readonly List<StreamCandidate<TItem>> _candidates = [];
+    private readonly HashSet<TItem> _selected = [];
+    private readonly List<TItem> _leaving = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlobalStreamLayer{TItem,THandle}" /> class.
     /// </summary>
     /// <param name="options">The streaming options.</param>
-    protected GlobalStreamLayer(StreamingOptions options)
+    /// <param name="eventDispatcher">The dispatcher of the stream events.</param>
+    protected GlobalStreamLayer(StreamingOptions options, IEventDispatcher eventDispatcher)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(eventDispatcher);
+
+        _eventDispatcher = eventDispatcher;
 
         StreamOutMargin = options.StreamOutMargin;
+        _maxStreamInsPerUpdate = Math.Max(1, options.MaxStreamInsPerUpdate);
         Index = new StreamIndex<TItem>(options);
         Index.Removed += OnItemRemoved;
         Index.Changed += OnItemChanged;
@@ -45,6 +59,27 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected virtual int MaxStreamed => int.MaxValue;
 
+    /// <summary>
+    /// Gets the maximum number of items which are created in one update.
+    /// </summary>
+    protected virtual int MaxStreamInsPerUpdate => _maxStreamInsPerUpdate;
+
+    /// <summary>
+    /// Gets the number of items which can still be created, such as the free room in a pool of the server. Nothing is
+    /// streamed in while it is zero.
+    /// </summary>
+    protected virtual int FreeSlots => int.MaxValue;
+
+    /// <summary>
+    /// Gets the players which are being streamed to, with their last snapshot.
+    /// </summary>
+    protected IReadOnlyDictionary<Player, StreamObserver> Observers => _observers;
+
+    /// <summary>
+    /// Gets the items which are streamed in.
+    /// </summary>
+    protected IReadOnlyDictionary<TItem, THandle> StreamedItems => _streamed;
+
     /// <inheritdoc />
     public void UpdatePlayer(Player player, in StreamObserver observer)
     {
@@ -53,24 +88,35 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <inheritdoc />
-    public void RemovePlayer(Player player)
+    public virtual void RemovePlayer(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
         _observers.Remove(player);
     }
 
     /// <inheritdoc />
+    public virtual void ForgetPlayer(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        foreach (var item in Index.Items)
+        {
+            item.Forget(player);
+        }
+    }
+
+    /// <inheritdoc />
     public virtual void Update()
     {
-        var best = new Dictionary<TItem, float>();
-        var nearby = new List<TItem>();
+        Index.FollowAttachments();
+        _best.Clear();
 
         foreach (var (player, observer) in _observers)
         {
-            nearby.Clear();
-            Index.Query(observer.ViewPosition, StreamOutMargin, nearby);
+            _nearby.Clear();
+            Index.Query(observer.ViewPosition, StreamOutMargin + observer.LookAhead.Length(), _nearby);
 
-            foreach (var item in nearby)
+            foreach (var item in _nearby)
             {
                 if (!item.IsAvailableTo(player, observer))
                 {
@@ -78,7 +124,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
                 }
 
                 var isStreamedIn = _streamed.ContainsKey(item);
-                var distance = Vector3.Distance(observer.ViewPosition, item.Position);
+                var distance = observer.DistanceTo(item.Position);
                 if (distance > item.StreamDistance + (isStreamedIn ? StreamOutMargin : 0))
                 {
                     continue;
@@ -89,24 +135,38 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
                     distance = Math.Max(0, distance - StreamOutMargin);
                 }
 
-                if (!best.TryGetValue(item, out var current) || distance < current)
+                if (!_best.TryGetValue(item, out var current) || distance < current)
                 {
-                    best[item] = distance;
+                    _best[item] = distance;
                 }
             }
         }
 
-        var candidates = best.Select(x => new StreamCandidate<TItem>(x.Key, x.Value)).ToList();
-        var max = Math.Max(0, MaxStreamed);
-        if (candidates.Count > max)
+        _candidates.Clear();
+        foreach (var (item, distance) in _best)
         {
-            candidates.Sort(StreamCandidate<TItem>.Order);
-            candidates.RemoveRange(max, candidates.Count - max);
+            _candidates.Add(new StreamCandidate<TItem>(item, distance));
         }
 
-        var selected = candidates.Select(x => x.Item).ToHashSet();
+        var max = Math.Max(0, MaxStreamed);
+        StreamCandidate<TItem>.KeepBest(_candidates, max);
 
-        foreach (var item in _streamed.Keys.Where(item => !selected.Contains(item)).ToArray())
+        _selected.Clear();
+        foreach (var candidate in _candidates)
+        {
+            _selected.Add(candidate.Item);
+        }
+
+        _leaving.Clear();
+        foreach (var item in _streamed.Keys)
+        {
+            if (!_selected.Contains(item))
+            {
+                _leaving.Add(item);
+            }
+        }
+
+        foreach (var item in _leaving)
         {
             if (_streamed.Remove(item, out var handle))
             {
@@ -114,8 +174,17 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
             }
         }
 
-        foreach (var item in selected)
+        _candidates.RemoveAll(x => _streamed.ContainsKey(x.Item));
+        _candidates.Sort(StreamCandidate<TItem>.Order);
+
+        var created = 0;
+        foreach (var (item, _) in _candidates)
         {
+            if (created >= MaxStreamInsPerUpdate || FreeSlots <= 0)
+            {
+                break;
+            }
+
             if (_streamed.ContainsKey(item) || !Index.Contains(item))
             {
                 continue;
@@ -124,10 +193,20 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
             var handle = StreamIn(item);
             if (handle is not null)
             {
+                created++;
                 _streamed[item] = handle;
                 OnStreamedIn(item);
             }
         }
+    }
+
+    /// <summary>
+    /// Determines whether a player may see an item, apart from the distance.
+    /// </summary>
+    protected bool IsAvailable(TItem item, Player player, in StreamObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.IsAvailableTo(player, observer);
     }
 
     /// <summary>
@@ -161,6 +240,23 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected virtual void OnStreamedIn(TItem item)
     {
+    }
+
+    /// <summary>
+    /// Raises <c>OnDynamicStreamIn(StreamedComponent, Player)</c>. An item of a global layer exists for all players, so
+    /// the layer decides when a player starts to see it.
+    /// </summary>
+    protected void RaiseStreamIn(TItem item, Player player)
+    {
+        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamIn, item, player);
+    }
+
+    /// <summary>
+    /// Raises <c>OnDynamicStreamOut(StreamedComponent, Player)</c>.
+    /// </summary>
+    protected void RaiseStreamOut(TItem item, Player player)
+    {
+        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamOut, item, player);
     }
 
     /// <summary>

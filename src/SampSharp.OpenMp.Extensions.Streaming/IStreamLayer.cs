@@ -19,6 +19,13 @@ public interface IStreamLayer
     void RemovePlayer(Player player);
 
     /// <summary>
+    /// Drops what the items keep about a player which left the server, such as whether it may see them. Called after
+    /// <see cref="RemovePlayer" />.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    void ForgetPlayer(Player player);
+
+    /// <summary>
     /// Called once per update interval, after the players have been updated.
     /// </summary>
     void Update();

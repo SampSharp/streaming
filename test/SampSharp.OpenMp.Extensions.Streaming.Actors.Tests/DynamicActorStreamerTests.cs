@@ -27,7 +27,7 @@ public class DynamicActorStreamerTests
             });
 
         _streamer = new DynamicActorStreamer(_entities, world.Object, _events, Options.Create(new StreamingOptions()),
-            Options.Create(new DynamicActorOptions()));
+            Options.Create(new DynamicActorOptions()), new FakeActorCapacity());
         _player = _entities.AddPlayer();
     }
 
@@ -103,6 +103,48 @@ public class DynamicActorStreamerTests
     }
 
     [Fact]
+    public void Native_stream_events_should_raise_events_for_dynamic_actors_only()
+    {
+        var item = _streamer.CreateActor(71, Vector3.Zero, 0);
+        Update();
+        var other = new TestActor();
+        _entities.AddComponent(EntityId.NewEntityId(), other);
+
+        var system = new DynamicActorSystem(_streamer);
+        system.OnActorStreamIn(other, _player);
+        system.OnActorStreamIn(_created[0], _player);
+        system.OnActorStreamOut(_created[0], _player);
+
+        _events.Names.ShouldBe(["OnDynamicStreamIn", "OnDynamicStreamOut"]);
+        _events.Events[0].Arguments.ShouldBe([item.Entity, _player.Entity]);
+    }
+
+    [Fact]
+    public void Destroying_an_actor_for_distance_should_raise_stream_out_for_who_saw_it()
+    {
+        _streamer.CreateActor(71, Vector3.Zero, 0);
+        Update();
+        _streamer.OnNativeStreamIn(_created[0], _player);
+
+        _player.Position = new Vector3(1000, 0, 0);
+        Update();
+
+        _events.Names.ShouldBe(["OnDynamicStreamIn", "OnDynamicStreamOut"]);
+    }
+
+    [Fact]
+    public void Actors_cannot_be_shown_or_hidden_per_player()
+    {
+        var item = _streamer.CreateActor(71, Vector3.Zero, 0);
+
+        Should.Throw<NotSupportedException>(() => item.ShowFor(_player));
+        Should.Throw<NotSupportedException>(() => item.HideFor(_player));
+        Should.Throw<NotSupportedException>(() => item.HideForAll());
+        item.ShowForAll();
+        item.IsVisibleToEveryone.ShouldBeTrue();
+    }
+
+    [Fact]
     public void OnDamage_should_raise_an_event_for_dynamic_actors_only()
     {
         var item = _streamer.CreateActor(71, Vector3.Zero, 0);
@@ -128,6 +170,7 @@ public class DynamicActorStreamerTests
             .AddSingleton(_entities)
             .AddSingleton(Mock.Of<IWorldService>())
             .AddSingleton<IEventDispatcher>(_events)
+            .AddSingleton<IActorCapacity>(new FakeActorCapacity())
             .BuildServiceProvider();
 
         provider.GetServices<IStreamLayer>().Single().ShouldBeSameAs(provider.GetRequiredService<IDynamicActorService>());

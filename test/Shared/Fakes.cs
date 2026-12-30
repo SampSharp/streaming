@@ -65,6 +65,9 @@ internal class TestPlayer : Player
     public override int VirtualWorld { get; set; }
     public override int Interior { get; set; }
     public override Vector3 CameraPosition { get; set; }
+    public override Vector3 Velocity { get; set; }
+    public override Vehicle? Vehicle => CurrentVehicle;
+    public Vehicle? CurrentVehicle { get; set; }
     public PlayerState CurrentState { get; set; } = PlayerState.OnFoot;
     public override PlayerState State => CurrentState;
     public bool Npc { get; set; }
