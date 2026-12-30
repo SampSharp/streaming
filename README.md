@@ -5,7 +5,7 @@ the streamer plugin. Define more objects and actors than the game allows: player
 
 | Package | Contents |
 |---|---|
-| `SampSharp.OpenMp.Extensions.Streaming` | Loose quadtree, stream-in and stream-out by distance, limit and priority, update scheduling |
+| `SampSharp.OpenMp.Extensions.Streaming` | Quadtree, stream-in and stream-out by distance, limit and priority, update scheduling |
 | `SampSharp.OpenMp.Extensions.Streaming.Objects` | Dynamic objects (per player), with materials and movement |
 | `SampSharp.OpenMp.Extensions.Streaming.Actors` | Dynamic actors (shared by all players) |
 | `SampSharp.OpenMp.Extensions.Streaming.Areas` | Areas with enter and leave events |

@@ -1,4 +1,5 @@
 using System.Numerics;
+using SampSharp.Entities.SAMP.Streaming.Spatial;
 
 namespace SampSharp.Entities.SAMP.Streaming;
 
@@ -303,7 +304,8 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <summary>
-    /// Determines whether an item is in range of an observer and how far away it is.
+    /// Determines whether an item is in range of an observer and how far away it is. With a limit, the search stops
+    /// based on the horizontal distance to the query point, so the distance must not be smaller than that.
     /// </summary>
     protected virtual bool TryGetDistance(TItem item, in StreamObserver observer, bool isStreamedIn, out float distance)
     {
@@ -366,21 +368,27 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
 
     private void Select(Player player, in StreamObserver observer, Dictionary<TItem, THandle> streamed, Buffers buffers)
     {
-        Index.Query(GetQueryPoint(observer), StreamOutMargin + observer.LookAhead.Length(), buffers.Nearby);
+        var point = GetQueryPoint(observer);
+        var first = new Vector2(point.X, point.Y);
+        var second = first + new Vector2(observer.LookAhead.X, observer.LookAhead.Y);
 
         var candidates = buffers.Candidates;
-        foreach (var item in buffers.Nearby)
-        {
-            var isStreamedIn = streamed.ContainsKey(item);
-            if (item.IsAvailableTo(player, observer) && TryGetDistance(item, observer, isStreamedIn, out var distance))
-            {
-                // Favor what is streamed in, so two items at the limit do not take turns.
-                candidates.Add(new StreamCandidate<TItem>(item, isStreamedIn ? Math.Max(0, distance - StreamOutMargin) : distance));
-            }
-        }
+        var remaining = GetMaxStreamed(player);
 
-        var max = GetMaxStreamed(player);
-        StreamCandidate<TItem>.KeepBest(candidates, max);
+        // From high to low priority, so lower priorities only get what is left.
+        var trees = Index.Trees;
+        for (var i = 0; i < trees.Count && remaining > 0; i++)
+        {
+            var visitor = new Collector(this, player, observer, streamed, buffers, remaining);
+            trees[i].VisitNearest(first, second, StreamOutMargin, buffers.Nodes, ref visitor);
+
+            StreamCandidate<TItem>.KeepBest(buffers.Tier, remaining);
+            remaining -= buffers.Tier.Count;
+            candidates.AddRange(buffers.Tier);
+
+            buffers.Tier.Clear();
+            buffers.Farthest.Clear();
+        }
 
         foreach (var candidate in candidates)
         {
@@ -454,16 +462,67 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         }
     }
 
+    private struct Collector(PlayerStreamLayer<TItem, THandle> layer, Player player, StreamObserver observer,
+        Dictionary<TItem, THandle> streamed, Buffers buffers, int count) : INearestVisitor<TItem>
+    {
+        // Nothing beyond this can be better than what has been found. An item which is streamed in counts as closer.
+        public readonly float Limit => buffers.Farthest.Count > 0
+            ? buffers.Farthest.Peek() + layer.StreamOutMargin
+            : float.PositiveInfinity;
+
+        public readonly void Visit(TItem item)
+        {
+            var isStreamedIn = streamed.ContainsKey(item);
+            if (!item.IsAvailableTo(player, observer) || !layer.TryGetDistance(item, observer, isStreamedIn, out var distance))
+            {
+                return;
+            }
+
+            // Favor what is streamed in, so two items at the limit do not take turns.
+            if (isStreamedIn)
+            {
+                distance = Math.Max(0, distance - layer.StreamOutMargin);
+            }
+
+            buffers.Tier.Add(new StreamCandidate<TItem>(item, distance));
+
+            // The distances are only kept from the moment the limit is reached, as most searches stay below it.
+            if (buffers.Tier.Count < count)
+            {
+                return;
+            }
+
+            if (buffers.Farthest.Count == 0)
+            {
+                foreach (var candidate in buffers.Tier)
+                {
+                    buffers.Farthest.Enqueue(candidate.Distance, -candidate.Distance);
+                }
+            }
+            else
+            {
+                buffers.Farthest.EnqueueDequeue(distance, -distance);
+            }
+        }
+    }
+
     private sealed class Buffers
     {
-        public List<TItem> Nearby { get; } = [];
+        public PriorityQueue<object, float> Nodes { get; } = new();
+
+        // The candidates of one priority, and the distances of the best of them, farthest first.
+        public List<StreamCandidate<TItem>> Tier { get; } = [];
+        public PriorityQueue<float, float> Farthest { get; } = new();
+
         public List<StreamCandidate<TItem>> Candidates { get; } = [];
         public HashSet<TItem> Selected { get; } = [];
         public List<TItem> Leaving { get; } = [];
 
         public void Clear()
         {
-            Nearby.Clear();
+            Nodes.Clear();
+            Tier.Clear();
+            Farthest.Clear();
             Candidates.Clear();
             Selected.Clear();
             Leaving.Clear();

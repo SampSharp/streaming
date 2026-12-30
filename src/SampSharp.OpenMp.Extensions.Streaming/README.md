@@ -1,6 +1,6 @@
 # SampSharp.OpenMp.Extensions.Streaming
 
-The base of the SampSharp streaming extensions: a loose quadtree, distance and limit based stream-in and stream-out, and
+The base of the SampSharp streaming extensions: a quadtree, distance and limit based stream-in and stream-out, and
 the system which updates players over the server ticks.
 
 You usually don't reference this package directly, but one of `.Objects`, `.Actors` or `.Areas`.

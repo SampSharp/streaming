@@ -9,6 +9,7 @@ public abstract class StreamedComponent : Component
 {
     private Vector3 _position;
     private float _streamDistance;
+    private int _priority;
     private int _virtualWorld = -1;
     private bool _visibleByDefault = true;
 
@@ -85,7 +86,18 @@ public abstract class StreamedComponent : Component
     /// Gets or sets the priority. When more items are in range than the limit allows, items with a higher priority are
     /// streamed in first; items of equal priority by distance.
     /// </summary>
-    public int Priority { get; set; }
+    public int Priority
+    {
+        get => _priority;
+        set
+        {
+            if (_priority != value)
+            {
+                _priority = value;
+                Index?.UpdatePriority(this);
+            }
+        }
+    }
 
     /// <summary>
     /// Gets or sets a value indicating whether the item is streamed in at all.
