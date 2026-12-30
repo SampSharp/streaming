@@ -92,7 +92,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <inheritdoc />
-    public void UpdatePlayer(Player player, in StreamObserver observer)
+    public virtual void UpdatePlayer(Player player, in StreamObserver observer)
     {
         ArgumentNullException.ThrowIfNull(player);
 
@@ -293,6 +293,15 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Determines whether an item may be streamed in for a player, apart from distance and limits.
+    /// </summary>
+    protected bool IsAvailable(Player player, TItem item, in StreamObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.IsAvailableTo(player, observer);
     }
 
     /// <summary>

@@ -82,9 +82,10 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
     public void Query(Vector3 point, float margin, ICollection<T> results)
     {
         var plane = ToPlane(point);
-        foreach (var tree in _trees.Values)
+        var trees = _trees.Values;
+        for (var i = 0; i < trees.Count; i++)
         {
-            tree.Query(plane, margin, results);
+            trees[i].Query(plane, margin, results);
         }
     }
 

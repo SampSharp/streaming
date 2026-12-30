@@ -32,7 +32,8 @@ Every streamed item is a component on its own entity, so it takes components, pa
 
 ## How streaming works
 
-- Every player is updated once per `StreamingOptions.UpdateInterval` (200 ms), spread over the server ticks.
+- Every player is updated once per `StreamingOptions.UpdateInterval` (200 ms), spread over the server ticks. Areas are also
+  checked on every update which a player sends.
   `IStreamingService.Update(player)` updates one immediately, for example after a teleport.
 - An item is in range within its `StreamDistance` in the same virtual world and interior (-1 is every one). Once
   streamed in, it stays until it is `StreamOutMargin` further away.
