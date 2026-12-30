@@ -13,6 +13,7 @@ public class DynamicActorStreamerTests
     private readonly List<TestActor> _created = [];
     private readonly DynamicActorStreamer _streamer;
     private readonly TestPlayer _player;
+    private readonly FakeActorNetwork _network = new();
 
     public DynamicActorStreamerTests()
     {
@@ -20,14 +21,14 @@ public class DynamicActorStreamerTests
         world.Setup(x => x.CreateActor(It.IsAny<int>(), It.IsAny<Vector3>(), It.IsAny<float>(), It.IsAny<EntityId>()))
             .Returns((int skin, Vector3 position, float angle, EntityId _) =>
             {
-                var actor = new TestActor { Skin = skin, Position = position, Angle = angle };
+                var actor = new TestActor(_created.Count) { Skin = skin, Position = position, Angle = angle };
                 _entities.AddComponent(EntityId.NewEntityId(), actor);
                 _created.Add(actor);
                 return actor;
             });
 
         _streamer = new DynamicActorStreamer(_entities, world.Object, _events, Options.Create(new StreamingOptions()),
-            Options.Create(new DynamicActorOptions()), new FakeActorCapacity());
+            Options.Create(new DynamicActorOptions()), new FakeActorCapacity(), _network);
         _player = _entities.AddPlayer();
     }
 
@@ -107,7 +108,7 @@ public class DynamicActorStreamerTests
     {
         var item = _streamer.CreateActor(71, Vector3.Zero, 0);
         Update();
-        var other = new TestActor();
+        var other = new TestActor(100);
         _entities.AddComponent(EntityId.NewEntityId(), other);
 
         var system = new DynamicActorSystem(_streamer);
@@ -133,15 +134,57 @@ public class DynamicActorStreamerTests
     }
 
     [Fact]
-    public void Actors_cannot_be_shown_or_hidden_per_player()
+    public void A_hidden_actor_should_not_be_shown_to_the_player()
+    {
+        var other = _entities.AddPlayer();
+        var item = _streamer.CreateActor(71, Vector3.Zero, 0);
+        item.HideFor(_player);
+        Update(_player, other);
+
+        _streamer.AllowShow(0, _player).ShouldBeFalse();
+        _streamer.AllowShow(0, other).ShouldBeTrue();
+        _streamer.OnNativeStreamIn(_created[0], _player);
+        _streamer.OnNativeStreamIn(_created[0], other);
+        _streamer.OnDamage(_player, _created[0], 5, 24, BodyPart.Head);
+
+        var raised = _events.Events.ShouldHaveSingleItem();
+        raised.Arguments.ShouldBe([item.Entity, other.Entity]);
+    }
+
+    [Fact]
+    public void Actors_of_the_game_mode_should_always_be_shown()
+    {
+        _streamer.AllowShow(5, _player).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Changing_the_visibility_should_stream_the_actor_in_again()
     {
         var item = _streamer.CreateActor(71, Vector3.Zero, 0);
+        var other = _entities.AddPlayer();
+        Update(_player, other);
+        var actor = _created[0];
+        actor.StreamedFor.Add(_player);
+        _streamer.OnNativeStreamIn(actor, _player);
+        Update(_player, other);
+        _network.StreamedOut.ShouldBeEmpty();
 
-        Should.Throw<NotSupportedException>(() => item.ShowFor(_player));
-        Should.Throw<NotSupportedException>(() => item.HideFor(_player));
-        Should.Throw<NotSupportedException>(() => item.HideForAll());
-        item.ShowForAll();
-        item.IsVisibleToEveryone.ShouldBeTrue();
+        item.HideFor(_player);
+        Update(_player, other);
+
+        _network.StreamedOut.ShouldBe([(actor, _player)]);
+        _events.Names.ShouldBe(["OnDynamicStreamIn", "OnDynamicStreamOut"]);
+
+        // open.mp streams it in again, but it is not shown.
+        _streamer.AllowShow(0, _player).ShouldBeFalse();
+        Update(_player, other);
+        _network.StreamedOut.Count.ShouldBe(1);
+
+        item.ShowFor(_player);
+        Update(_player, other);
+
+        _network.StreamedOut.Count.ShouldBe(2);
+        _streamer.AllowShow(0, _player).ShouldBeTrue();
     }
 
     [Fact]
@@ -149,7 +192,7 @@ public class DynamicActorStreamerTests
     {
         var item = _streamer.CreateActor(71, Vector3.Zero, 0);
         Update();
-        var other = new TestActor();
+        var other = new TestActor(100);
         _entities.AddComponent(EntityId.NewEntityId(), other);
 
         _streamer.OnDamage(_player, other, 5, 24, BodyPart.Head);
@@ -171,14 +214,19 @@ public class DynamicActorStreamerTests
             .AddSingleton(Mock.Of<IWorldService>())
             .AddSingleton<IEventDispatcher>(_events)
             .AddSingleton<IActorCapacity>(new FakeActorCapacity())
+            .AddSingleton<IActorNetwork>(_network)
             .BuildServiceProvider();
 
         provider.GetServices<IStreamLayer>().Single().ShouldBeSameAs(provider.GetRequiredService<IDynamicActorService>());
     }
 
-    private sealed class TestActor() : Actor(default, default)
+    private sealed class TestActor(int id) : Actor(default, default)
     {
         private Vector3 _position;
+
+        public HashSet<Player> StreamedFor { get; } = [];
+        public override int Id => id;
+        public override bool IsStreamedIn(Player player) => StreamedFor.Contains(player);
 
         public List<string> Animations { get; } = [];
         public override Vector3 Position { get => _position; set => _position = value; }

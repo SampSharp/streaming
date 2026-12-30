@@ -9,20 +9,31 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
     private readonly IActorCapacity _capacity;
     private readonly IEntityManager _entityManager;
     private readonly IEventDispatcher _eventDispatcher;
+    private readonly IActorNetwork _network;
     private readonly DynamicActorOptions _options;
     private readonly IWorldService _worldService;
 
     // The players which each actor is streamed in for. open.mp reports nothing when an actor is destroyed.
     private readonly Dictionary<DynamicActor, HashSet<Player>> _viewers = [];
 
+    // The players at which each actor was not shown, although open.mp has it streamed in for them.
+    private readonly Dictionary<DynamicActor, HashSet<Player>> _hidden = [];
+
+    private readonly Dictionary<int, DynamicActor> _actorIds = [];
+
+    // Reused between updates.
+    private readonly List<(DynamicActor Item, Actor Actor, Player Player)> _outdated = [];
+
     public DynamicActorStreamer(IEntityManager entityManager, IWorldService worldService, IEventDispatcher eventDispatcher,
-        IOptions<StreamingOptions> streamingOptions, IOptions<DynamicActorOptions> options, IActorCapacity capacity) : base(streamingOptions.Value, eventDispatcher)
+        IOptions<StreamingOptions> streamingOptions, IOptions<DynamicActorOptions> options, IActorCapacity capacity,
+        IActorNetwork network) : base(streamingOptions.Value, eventDispatcher)
     {
         _entityManager = entityManager;
         _worldService = worldService;
         _eventDispatcher = eventDispatcher;
         _options = options.Value;
         _capacity = capacity;
+        _network = network;
     }
 
     protected override int MaxStreamed => _options.MaxStreamed;
@@ -54,9 +65,52 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
         return FindItem(x => ReferenceEquals(x, actor));
     }
 
+    // Called when open.mp is about to show an actor to a player.
+    public bool AllowShow(int actorId, Player player)
+    {
+        if (!_actorIds.TryGetValue(actorId, out var item))
+        {
+            return true;
+        }
+
+        if (IsAvailable(item, player, StreamObserver.FromPlayer(player)))
+        {
+            if (_hidden.TryGetValue(item, out var others))
+            {
+                others.Remove(player);
+            }
+
+            return true;
+        }
+
+        if (!_hidden.TryGetValue(item, out var hidden))
+        {
+            _hidden[item] = hidden = [];
+        }
+
+        hidden.Add(player);
+        return false;
+    }
+
+    public override void Update()
+    {
+        base.Update();
+        UpdateVisibility();
+    }
+
+    public override void ForgetPlayer(Player player)
+    {
+        base.ForgetPlayer(player);
+
+        foreach (var hidden in _hidden.Values)
+        {
+            hidden.Remove(player);
+        }
+    }
+
     public void OnNativeStreamIn(Actor actor, Player player)
     {
-        if (FindItem(x => ReferenceEquals(x, actor)) is { } item)
+        if (FindItem(x => ReferenceEquals(x, actor)) is { } item && !IsHidden(item, player))
         {
             if (!_viewers.TryGetValue(item, out var viewers))
             {
@@ -70,8 +124,17 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
 
     public void OnNativeStreamOut(Actor actor, Player player)
     {
-        if (FindItem(x => ReferenceEquals(x, actor)) is { } item && _viewers.TryGetValue(item, out var viewers) &&
-            viewers.Remove(player))
+        if (FindItem(x => ReferenceEquals(x, actor)) is not { } item)
+        {
+            return;
+        }
+
+        if (_hidden.TryGetValue(item, out var hidden))
+        {
+            hidden.Remove(player);
+        }
+
+        if (_viewers.TryGetValue(item, out var viewers) && viewers.Remove(player))
         {
             RaiseStreamOut(item, player);
         }
@@ -89,7 +152,8 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
 
     public void OnDamage(Player player, Actor actor, float amount, uint weapon, BodyPart part)
     {
-        if (FindItem(x => ReferenceEquals(x, actor)) is { } item)
+        // open.mp accepts damage from any player for which it has the actor streamed in.
+        if (FindItem(x => ReferenceEquals(x, actor)) is { } item && !IsHidden(item, player))
         {
             _eventDispatcher.Invoke("OnPlayerGiveDamageDynamicActor", player.Entity, item.Entity, amount, weapon, part);
         }
@@ -98,6 +162,7 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
     protected override Actor StreamIn(DynamicActor item)
     {
         var actor = _worldService.CreateActor(item.Skin, item.Position, item.Angle);
+        _actorIds[actor.Id] = item;
         actor.VirtualWorld = item.VirtualWorld;
         Apply(actor, item);
         ApplyAnimation(actor, item);
@@ -106,6 +171,12 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
 
     protected override void StreamOut(DynamicActor item, Actor handle)
     {
+        _hidden.Remove(item);
+        foreach (var (id, _) in _actorIds.Where(x => ReferenceEquals(x.Value, item)).ToArray())
+        {
+            _actorIds.Remove(id);
+        }
+
         if (_viewers.Remove(item, out var viewers))
         {
             foreach (var player in viewers)
@@ -118,6 +189,55 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
         {
             handle.Destroy();
         }
+    }
+
+    private bool IsHidden(DynamicActor item, Player player)
+    {
+        return _hidden.TryGetValue(item, out var hidden) && hidden.Contains(player);
+    }
+
+    // Has open.mp stream in an actor again for the players for which its visibility changed.
+    private void UpdateVisibility()
+    {
+        foreach (var (item, actor) in StreamedItems)
+        {
+            var restricted = !item.IsVisibleToEveryone || item.Interior != -1 || item.Filter is not null;
+            if (!restricted && !(_hidden.TryGetValue(item, out var hidden) && hidden.Count > 0))
+            {
+                continue;
+            }
+
+            foreach (var (player, observer) in Observers)
+            {
+                if (actor.IsStreamedIn(player) && IsAvailable(item, player, observer) == IsHidden(item, player))
+                {
+                    _outdated.Add((item, actor, player));
+                }
+            }
+        }
+
+        // Handled afterwards, as event handlers can change or destroy items.
+        foreach (var (item, actor, player) in _outdated)
+        {
+            if (!actor.IsComponentAlive)
+            {
+                continue;
+            }
+
+            _network.StreamOutFor(actor, player);
+
+            if (_hidden.TryGetValue(item, out var hidden))
+            {
+                hidden.Remove(player);
+            }
+
+            if (_viewers.TryGetValue(item, out var viewers) && viewers.Remove(player))
+            {
+                RaiseStreamOut(item, player);
+            }
+        }
+
+        _outdated.Clear();
     }
 
     protected override void OnItemChanged(DynamicActor item, StreamedProperty property)

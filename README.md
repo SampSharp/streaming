@@ -42,14 +42,14 @@ Every streamed item is a component on its own entity, so it takes components, pa
 
 ## Who sees an item
 
-Every item except an actor is visible to every player by default, including players which connect later. `HideForAll()` with
+Every item is visible to every player by default, including players which connect later. `HideForAll()` with
 `ShowFor(player)` shows one to chosen players, `HideFor(player)` excludes one player and `ShowForAll()` resets this. A
 change applies from the next update of the player. `Filter` adds a condition of your own.
 
-Actors are always visible to every player in their virtual world, because open.mp only has actors for all players at
-once; `ShowFor`, `HideFor` and `HideForAll` throw for them (see
-[issue 9](https://github.com/SampSharp/streaming/issues/9)). The server also only shows an actor within its own stream
-radius, whatever the stream distance of the dynamic actor is.
+open.mp has actors only for all players at once, so for a dynamic actor the streamer stops the message which shows it
+to a player who may not see it. open.mp still counts that actor as streamed in for the player, including for its limit
+of actors per player, and `Actor.IsStreamedIn` is true for it. The server also only shows an actor within its own
+stream radius, whatever the stream distance of the dynamic actor is.
 
 ## Limits
 

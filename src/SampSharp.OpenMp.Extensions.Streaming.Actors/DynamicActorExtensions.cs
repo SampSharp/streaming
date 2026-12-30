@@ -22,12 +22,14 @@ public static class DynamicActorExtensions
             }
 
             services.TryAddSingleton<IActorCapacity, ActorCapacity>();
+            services.TryAddSingleton<IActorNetwork, ActorNetwork>();
             services.AddStreamLayer<DynamicActorStreamer>();
             services.TryAddSingleton<IDynamicActorService>(x => x.GetRequiredService<DynamicActorStreamer>());
 
             if (services.All(x => x.ServiceType != typeof(DynamicActorSystem)))
             {
                 services.AddSystem<DynamicActorSystem>();
+                services.AddSystem<ActorShowFilter>();
             }
 
             return services;
