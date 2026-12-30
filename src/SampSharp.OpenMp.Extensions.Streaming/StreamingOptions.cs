@@ -11,6 +11,12 @@ public class StreamingOptions
     public TimeSpan UpdateInterval { get; set; } = TimeSpan.FromMilliseconds(200);
 
     /// <summary>
+    /// Gets or sets how often a player which stands still, with nothing changing around it, is updated anyway. This
+    /// picks up changes which the streamer does not see. Zero updates every player every time.
+    /// </summary>
+    public TimeSpan IdleUpdateInterval { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>
     /// Gets or sets how far beyond its stream distance an item which is streamed in remains so. This prevents items
     /// from streaming in and out when a player moves around the edge of the stream distance.
     /// </summary>

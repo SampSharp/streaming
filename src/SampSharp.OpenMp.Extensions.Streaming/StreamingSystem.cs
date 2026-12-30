@@ -37,7 +37,7 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
 
         while (_next < target)
         {
-            Update(players[_next++]);
+            Update(players[_next++], false);
         }
 
         if (progress >= 1)
@@ -54,6 +54,11 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
     public void Update(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
+        Update(player, true);
+    }
+
+    private void Update(Player player, bool full)
+    {
 
         // The player may have disconnected since the cycle started.
         if (!player.IsComponentAlive || player.IsDestroying)
@@ -70,7 +75,14 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
         var observer = StreamObserver.FromPlayer(player, _options.LookAhead);
         foreach (var layer in _layers)
         {
-            layer.UpdatePlayer(player, observer);
+            if (full)
+            {
+                layer.UpdatePlayer(player, observer);
+            }
+            else
+            {
+                layer.RefreshPlayer(player, observer);
+            }
         }
     }
 

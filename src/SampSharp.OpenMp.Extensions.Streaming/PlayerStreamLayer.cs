@@ -18,6 +18,8 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     private readonly Dictionary<Player, int> _maxStreamed = [];
     private readonly Dictionary<Player, TItem> _pinned = [];
     private readonly int _maxStreamInsPerUpdate;
+    private readonly Dictionary<Player, Settled> _settled = [];
+    private readonly int _maxSkippedUpdates;
 
     // Reused between updates. An event handler can update another player, so there may be more than one.
     private readonly Stack<Buffers> _buffers = [];
@@ -36,6 +38,9 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
 
         StreamOutMargin = options.StreamOutMargin;
         _maxStreamInsPerUpdate = Math.Max(1, options.MaxStreamInsPerUpdate);
+        _maxSkippedUpdates = options.UpdateInterval > TimeSpan.Zero
+            ? Math.Max(0, (int)Math.Ceiling(options.IdleUpdateInterval / options.UpdateInterval) - 1)
+            : 0;
         Index = new StreamIndex<TItem>(options);
         Index.Removed += OnItemRemoved;
         Index.Changed += OnItemChanged;
@@ -50,6 +55,21 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// Gets the distance by which the range of an item which is streamed in is extended.
     /// </summary>
     protected virtual float StreamOutMargin { get; }
+
+    /// <summary>
+    /// Gets or sets how far beyond its bounds a change of an item causes a player to be updated. Set this before adding
+    /// items.
+    /// </summary>
+    protected float ChangeMargin
+    {
+        get => Index.ChangeMargin;
+        set => Index.ChangeMargin = value;
+    }
+
+    /// <summary>
+    /// Gets how far a player may move without being updated while nothing else changes.
+    /// </summary>
+    protected virtual float IdleTolerance => 0.5f;
 
     /// <summary>
     /// Gets the maximum number of items which are streamed in for a player.
@@ -111,9 +131,22 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
                 _players[player] = streamed = [];
             }
 
+            _settled.Remove(player);
+
+            // Read before the update, so changes which event handlers make are seen next time.
+            var version = Index.Version;
+            var limit = GetMaxStreamed(player);
+
             Select(player, observer, streamed, buffers);
             StreamOutLeaving(player, streamed, buffers);
             StreamInPending(player, streamed, buffers);
+
+            // The next updates have nothing to do if everything selected is there, and no filter can change its mind.
+            if (_maxSkippedUpdates > 0 && !buffers.HasFilter && IsTracked(player, streamed) &&
+                AllStreamedIn(streamed, buffers.Candidates))
+            {
+                _settled[player] = new Settled(observer, version, limit, 0);
+            }
         }
         finally
         {
@@ -124,11 +157,27 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <inheritdoc />
+    public void RefreshPlayer(Player player, in StreamObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        if (_settled.TryGetValue(player, out var settled) && settled.Skipped < _maxSkippedUpdates &&
+            IsUnchanged(player, settled, observer))
+        {
+            _settled[player] = settled with { Skipped = settled.Skipped + 1 };
+            return;
+        }
+
+        UpdatePlayer(player, observer);
+    }
+
+    /// <inheritdoc />
     public virtual void RemovePlayer(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
 
         _pinned.Remove(player);
+        _settled.Remove(player);
 
         if (_players.Remove(player, out var streamed))
         {
@@ -210,6 +259,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
             return;
         }
 
+        _settled.Remove(player);
         StreamOut(player, item, old);
 
         var handle = StreamIn(player, item);
@@ -255,6 +305,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         }
 
         _pinned[player] = item;
+        _settled.Remove(player);
         return handle;
     }
 
@@ -264,6 +315,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     protected void Unpin(Player player)
     {
         _pinned.Remove(player);
+        _settled.Remove(player);
     }
 
     /// <summary>
@@ -375,6 +427,25 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         }
     }
 
+    private bool IsUnchanged(Player player, in Settled settled, in StreamObserver observer)
+    {
+        var last = settled.Observer;
+        var tolerance = IdleTolerance * IdleTolerance;
+        if (observer.VirtualWorld != last.VirtualWorld || observer.Interior != last.Interior ||
+            Vector3.DistanceSquared(observer.Position, last.Position) > tolerance ||
+            Vector3.DistanceSquared(observer.ViewPosition, last.ViewPosition) > tolerance ||
+            Vector3.DistanceSquared(observer.LookAhead, last.LookAhead) > tolerance ||
+            GetMaxStreamed(player) != settled.Limit)
+        {
+            return false;
+        }
+
+        var point = GetQueryPoint(last);
+        var first = new Vector2(point.X, point.Y);
+        var second = first + new Vector2(last.LookAhead.X, last.LookAhead.Y);
+        return !Index.HasChangedSince(settled.Version, first) && !Index.HasChangedSince(settled.Version, second);
+    }
+
     private void Select(Player player, in StreamObserver observer, Dictionary<TItem, THandle> streamed, Buffers buffers)
     {
         var point = GetQueryPoint(observer);
@@ -408,6 +479,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
             pinned.IsAvailableTo(player, observer))
         {
             buffers.Selected.Add(pinned);
+            buffers.HasFilter |= pinned.Filter is not null;
         }
     }
 
@@ -457,6 +529,19 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         }
     }
 
+    private static bool AllStreamedIn(Dictionary<TItem, THandle> streamed, List<StreamCandidate<TItem>> candidates)
+    {
+        foreach (var candidate in candidates)
+        {
+            if (!streamed.ContainsKey(candidate.Item))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private bool IsTracked(Player player, Dictionary<TItem, THandle> streamed)
     {
         return _players.TryGetValue(player, out var current) && ReferenceEquals(current, streamed);
@@ -481,6 +566,8 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
 
         public readonly void Visit(TItem item)
         {
+            buffers.HasFilter |= item.Filter is not null;
+
             var isStreamedIn = streamed.ContainsKey(item);
             if (!item.IsAvailableTo(player, observer) || !layer.TryGetDistance(item, observer, isStreamedIn, out var distance))
             {
@@ -515,6 +602,8 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         }
     }
 
+    private readonly record struct Settled(StreamObserver Observer, long Version, int Limit, int Skipped);
+
     private sealed class Buffers
     {
         public PriorityQueue<object, float> Nodes { get; } = new();
@@ -526,6 +615,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
         public List<StreamCandidate<TItem>> Candidates { get; } = [];
         public HashSet<TItem> Selected { get; } = [];
         public List<TItem> Leaving { get; } = [];
+        public bool HasFilter { get; set; }
 
         public void Clear()
         {
@@ -535,6 +625,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
             Candidates.Clear();
             Selected.Clear();
             Leaving.Clear();
+            HasFilter = false;
         }
     }
 }

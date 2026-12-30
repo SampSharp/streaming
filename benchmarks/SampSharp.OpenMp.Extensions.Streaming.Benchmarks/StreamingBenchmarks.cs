@@ -16,6 +16,7 @@ BenchmarkSwitcher.FromAssembly(typeof(StreamingBenchmarks).Assembly).Run(args);
 public class StreamingBenchmarks
 {
     private Item[] _changed = null!;
+    private Item _moving = null!;
     private PlayerLayer _playerLayer = null!;
     private GlobalLayer _globalLayer = null!;
     private Player[] _players = null!;
@@ -49,6 +50,7 @@ public class StreamingBenchmarks
         }
 
         _changed = _playerLayer.Items.Items.Take(100).ToArray();
+        _moving = _playerLayer.Items.Items.Last();
         _players = Enumerable.Range(0, Players).Select(_ => (Player)entities.AddPlayer(Point())).ToArray();
         _observers = _players.Select(x => StreamObserver.FromPlayer(x)).ToArray();
 
@@ -67,6 +69,24 @@ public class StreamingBenchmarks
         {
             _playerLayer.UpdatePlayer(_players[i], _observers[i]);
         }
+    }
+
+    // Every player stands still and nothing changes.
+    [Benchmark]
+    public void PlayerRefreshIdle()
+    {
+        for (var i = 0; i < _players.Length; i++)
+        {
+            _playerLayer.RefreshPlayer(_players[i], _observers[i]);
+        }
+    }
+
+    // Every player stands still while one item moves.
+    [Benchmark]
+    public void PlayerRefreshWithMovingItem()
+    {
+        _moving.Position = _moving.Position with { X = -_moving.Position.X };
+        PlayerRefreshIdle();
     }
 
     [Benchmark]

@@ -18,10 +18,14 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
     {
         _entityManager = entityManager;
         _eventDispatcher = eventDispatcher;
+
+        // A change of an area near a player changes what is checked on its updates.
+        ChangeMargin = NearbyMargin;
     }
 
     // Areas are exact.
     protected override float StreamOutMargin => 0;
+    protected override float IdleTolerance => 0;
 
     // Nothing is created for an area.
     protected override int MaxStreamInsPerUpdate => int.MaxValue;

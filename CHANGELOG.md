@@ -10,3 +10,4 @@ First version.
 - Stream events, area enter and leave events checked on every player update, and the events of the streamed items.
 - Attachments, movable areas, moving objects, and editing, selecting and shooting of dynamic objects.
 - Full pools are handled, creations per update are limited and fast players stream ahead.
+- Players which stand still are skipped while nothing changes near them.

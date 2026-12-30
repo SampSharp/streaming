@@ -13,6 +13,16 @@ public interface IStreamLayer
     void UpdatePlayer(Player player, in StreamObserver observer);
 
     /// <summary>
+    /// Updates a player in its turn of the update interval. A layer may skip a player for which nothing changed.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    /// <param name="observer">The state of the player.</param>
+    void RefreshPlayer(Player player, in StreamObserver observer)
+    {
+        UpdatePlayer(player, observer);
+    }
+
+    /// <summary>
     /// Removes everything which is kept for a player.
     /// </summary>
     /// <param name="player">The player.</param>

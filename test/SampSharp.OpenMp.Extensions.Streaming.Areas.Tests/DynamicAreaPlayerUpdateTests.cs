@@ -97,4 +97,16 @@ public class DynamicAreaPlayerUpdateTests
 
         _streamer.GetAreas(_player).Count.ShouldBe(1);
     }
+    [Fact]
+    public void CheckNearby_should_find_an_area_which_is_added_near_a_player_who_stands_still()
+    {
+        _player.Position = new Vector3(20, 0, 0);
+        _streamer.RefreshPlayer(_player, StreamObserver.FromPlayer(_player));
+        _streamer.CreateCircle(Vector2.Zero, 2);
+        _streamer.RefreshPlayer(_player, StreamObserver.FromPlayer(_player));
+
+        Move(0);
+
+        _events.Names.ShouldBe(["OnPlayerEnterDynamicArea"]);
+    }
 }
