@@ -10,6 +10,7 @@ internal interface IStreamIndex
     void RemoveItem(StreamedComponent item);
     void UpdatePriority(StreamedComponent item);
     void SetAttached(StreamedComponent item, bool attached);
+    void MarkChanged(StreamedComponent item);
 }
 
 /// <summary>
@@ -25,6 +26,19 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
     private readonly StreamingOptions _options;
     private readonly HashSet<T> _attached = [];
 
+    // When each cell of the world last changed, so players which stand still elsewhere need no update.
+    private const float CellSize = 200;
+    private const int MaxMarkedCells = 256;
+    private long[]? _cells;
+    private readonly int _cellsPerAxis;
+    private long _everywhere;
+
+    // The items which were added since the last call to TakeAdded, and where those of that call are.
+    private readonly HashSet<T> _added = [];
+    private long[]? _addedCells;
+    private long _addedEverywhere;
+    private long _addedGeneration;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="StreamIndex{T}" /> class.
     /// </summary>
@@ -33,6 +47,8 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
+        ChangeMargin = options.StreamOutMargin;
+        _cellsPerAxis = Math.Max(1, (int)MathF.Ceiling(2 * options.WorldHalfSize / CellSize));
     }
 
     /// <summary>
@@ -65,6 +81,7 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
 
         _entries.Add(item, Insert(item));
         item.Index = this;
+        _added.Add(item);
     }
 
     /// <summary>
@@ -82,9 +99,10 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
     public void Query(Vector3 point, float margin, ICollection<T> results)
     {
         var plane = ToPlane(point);
-        foreach (var tree in _trees.Values)
+        var trees = _trees.Values;
+        for (var i = 0; i < trees.Count; i++)
         {
-            tree.Query(plane, margin, results);
+            trees[i].Query(plane, margin, results);
         }
     }
 
@@ -108,6 +126,49 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
         }
     }
 
+    // How far beyond the bounds of an item a change of it matters.
+    internal float ChangeMargin { get; set; }
+
+    // Increases with every change.
+    internal long Version { get; private set; }
+
+    // Whether an item of which the bounds reach a point changed after a version.
+    internal bool HasChangedSince(long version, Vector2 point)
+    {
+        return _everywhere > version || (_cells is not null && _cells[(Cell(point.Y) * _cellsPerAxis) + Cell(point.X)] > version);
+    }
+
+    // Remembers where the items are which were added since the last call. Their bounds are read now, as they can change
+    // right after adding.
+    internal bool TakeAdded()
+    {
+        if (_added.Count == 0)
+        {
+            return false;
+        }
+
+        _addedGeneration++;
+        foreach (var item in _added)
+        {
+            Stamp(_entries[item].Entry, ref _addedCells, ref _addedEverywhere, _addedGeneration);
+        }
+
+        _added.Clear();
+        return true;
+    }
+
+    // Whether the bounds of an item of the last TakeAdded reach a point.
+    internal bool IsNearAdded(Vector2 point)
+    {
+        return _addedEverywhere == _addedGeneration ||
+               (_addedCells is not null && _addedCells[(Cell(point.Y) * _cellsPerAxis) + Cell(point.X)] == _addedGeneration);
+    }
+
+    void IStreamIndex.MarkChanged(StreamedComponent item)
+    {
+        Mark(_entries[(T)item].Entry);
+    }
+
     void IStreamIndex.SetAttached(StreamedComponent item, bool attached)
     {
         if (attached)
@@ -123,11 +184,14 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
     void IStreamIndex.UpdateBounds(StreamedComponent item)
     {
         var (tree, entry, _) = _entries[(T)item];
+        Mark(entry);
         tree.Update(entry, ToPlane(item.BoundsCenter), item.BoundsRadius);
+        Mark(entry);
     }
 
     void IStreamIndex.NotifyChanged(StreamedComponent item, StreamedProperty property)
     {
+        Mark(_entries[(T)item].Entry);
         Changed?.Invoke((T)item, property);
     }
 
@@ -137,6 +201,7 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
         if (_entries.Remove(typed, out var entry))
         {
             _attached.Remove(typed);
+            _added.Remove(typed);
             Remove(entry);
             item.Index = null;
             Removed?.Invoke(typed);
@@ -160,17 +225,54 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
             _trees[item.Priority] = tree = new Quadtree<T>(_options.WorldHalfSize, _options.QuadtreeDepth);
         }
 
-        return (tree, tree.Insert(item, ToPlane(item.BoundsCenter), item.BoundsRadius), item.Priority);
+        var entry = tree.Insert(item, ToPlane(item.BoundsCenter), item.BoundsRadius);
+        Mark(entry);
+        return (tree, entry, item.Priority);
     }
 
     private void Remove((Quadtree<T> Tree, QuadtreeEntry<T> Entry, int Priority) location)
     {
+        Mark(location.Entry);
         location.Tree.Remove(location.Entry);
 
         if (location.Tree.Count == 0)
         {
             _trees.Remove(location.Priority);
         }
+    }
+
+    private void Mark(QuadtreeEntry<T> entry)
+    {
+        Version++;
+        Stamp(entry, ref _cells, ref _everywhere, Version);
+    }
+
+    // Writes a value to the cells which the bounds of an entry reach.
+    private void Stamp(QuadtreeEntry<T> entry, ref long[]? cells, ref long everywhere, long value)
+    {
+        var reach = new Vector2(entry.Radius + ChangeMargin);
+        var min = entry.Center - reach;
+        var max = entry.Center + reach;
+
+        cells ??= new long[_cellsPerAxis * _cellsPerAxis];
+
+        int left = Cell(min.X), right = Cell(max.X), bottom = Cell(min.Y), top = Cell(max.Y);
+        if ((right - left + 1) * (top - bottom + 1) > MaxMarkedCells)
+        {
+            everywhere = value;
+            return;
+        }
+
+        for (var y = bottom; y <= top; y++)
+        {
+            cells.AsSpan((y * _cellsPerAxis) + left, right - left + 1).Fill(value);
+        }
+    }
+
+    // Everything outside the world belongs to the cells at its edge.
+    private int Cell(float coordinate)
+    {
+        return (int)Math.Clamp((coordinate + _options.WorldHalfSize) / CellSize, 0, _cellsPerAxis - 1);
     }
 
     private static Vector2 ToPlane(Vector3 vector)

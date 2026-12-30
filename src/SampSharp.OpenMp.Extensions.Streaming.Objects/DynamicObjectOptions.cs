@@ -14,5 +14,5 @@ public class DynamicObjectOptions
     /// <summary>
     /// Gets or sets the stream distance of objects which are created without one.
     /// </summary>
-    public float DefaultStreamDistance { get; set; } = 300;
+    public float DefaultStreamDistance { get; set; } = 600;
 }

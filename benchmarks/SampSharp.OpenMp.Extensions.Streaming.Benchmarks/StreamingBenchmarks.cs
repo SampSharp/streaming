@@ -16,6 +16,8 @@ BenchmarkSwitcher.FromAssembly(typeof(StreamingBenchmarks).Assembly).Run(args);
 public class StreamingBenchmarks
 {
     private Item[] _changed = null!;
+    private IEntityManager _entities = null!;
+    private Item _moving = null!;
     private PlayerLayer _playerLayer = null!;
     private GlobalLayer _globalLayer = null!;
     private Player[] _players = null!;
@@ -30,7 +32,7 @@ public class StreamingBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        var entities = TestWorld.CreateEntityManager();
+        var entities = _entities = TestWorld.CreateEntityManager();
         var random = new Random(1);
         Vector3 Point() => new((random.NextSingle() * 3000) - 1500, (random.NextSingle() * 3000) - 1500, 0);
 
@@ -49,6 +51,7 @@ public class StreamingBenchmarks
         }
 
         _changed = _playerLayer.Items.Items.Take(100).ToArray();
+        _moving = _playerLayer.Items.Items.Last();
         _players = Enumerable.Range(0, Players).Select(_ => (Player)entities.AddPlayer(Point())).ToArray();
         _observers = _players.Select(x => StreamObserver.FromPlayer(x)).ToArray();
 
@@ -67,6 +70,41 @@ public class StreamingBenchmarks
         {
             _playerLayer.UpdatePlayer(_players[i], _observers[i]);
         }
+    }
+
+    // Every player stands still and nothing changes.
+    [Benchmark]
+    public void PlayerRefreshIdle()
+    {
+        for (var i = 0; i < _players.Length; i++)
+        {
+            _playerLayer.RefreshPlayer(_players[i], _observers[i]);
+        }
+    }
+
+    // Every player stands still while one item moves.
+    [Benchmark]
+    public void PlayerRefreshWithMovingItem()
+    {
+        _moving.Position = _moving.Position with { X = -_moving.Position.X };
+        PlayerRefreshIdle();
+    }
+
+    // One item is added near the centre, so the players around it are updated right away. It is destroyed again.
+    [Benchmark]
+    public void PlayerAddedItem()
+    {
+        var item = new Item(Vector3.Zero, 200);
+        _entities.AddComponent(EntityId.NewEntityId(), item);
+        _playerLayer.Items.Add(item);
+
+        _playerLayer.StartAddedItems();
+        for (var i = 0; i < _players.Length; i++)
+        {
+            _playerLayer.UpdateForAddedItems(_players[i], _observers[i]);
+        }
+
+        _entities.Destroy(item.Entity);
     }
 
     [Benchmark]

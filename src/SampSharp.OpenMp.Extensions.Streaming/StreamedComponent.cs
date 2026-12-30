@@ -11,6 +11,9 @@ public abstract class StreamedComponent : Component
     private float _streamDistance;
     private int _priority;
     private int _virtualWorld = -1;
+    private int _interior = -1;
+    private bool _isEnabled = true;
+    private Func<Player, bool>? _filter;
     private bool _visibleByDefault = true;
 
     // The players for which the visibility differs from the default.
@@ -80,7 +83,15 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Gets or sets the interior in which the item is streamed in, or -1 for every interior.
     /// </summary>
-    public int Interior { get; set; } = -1;
+    public int Interior
+    {
+        get => _interior;
+        set
+        {
+            _interior = value;
+            MarkChanged();
+        }
+    }
 
     /// <summary>
     /// Gets or sets the priority. When more items are in range than the limit allows, items with a higher priority are
@@ -102,12 +113,28 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Gets or sets a value indicating whether the item is streamed in at all.
     /// </summary>
-    public bool IsEnabled { get; set; } = true;
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            _isEnabled = value;
+            MarkChanged();
+        }
+    }
 
     /// <summary>
     /// Gets or sets a filter which decides per player whether the item may be streamed in.
     /// </summary>
-    public Func<Player, bool>? Filter { get; set; }
+    public Func<Player, bool>? Filter
+    {
+        get => _filter;
+        set
+        {
+            _filter = value;
+            MarkChanged();
+        }
+    }
 
     /// <summary>
     /// Gets a value indicating whether every player, also one which connects later, may see the item.
@@ -147,6 +174,7 @@ public abstract class StreamedComponent : Component
     {
         _visibleByDefault = true;
         _exceptions = null;
+        MarkChanged();
     }
 
     /// <summary>
@@ -157,6 +185,7 @@ public abstract class StreamedComponent : Component
     {
         _visibleByDefault = false;
         _exceptions = null;
+        MarkChanged();
     }
 
     /// <summary>
@@ -310,6 +339,13 @@ public abstract class StreamedComponent : Component
         {
             (_exceptions ??= []).Add(player);
         }
+
+        MarkChanged();
+    }
+
+    private void MarkChanged()
+    {
+        Index?.MarkChanged(this);
     }
 
     /// <summary>

@@ -5,6 +5,11 @@ namespace SampSharp.Entities.SAMP.Streaming;
 
 internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, DynamicArea>, IDynamicAreaService
 {
+    // How far around a player areas are kept for the checks on player updates. They are looked up again when the player
+    // has moved further than this.
+    private const float NearbyMargin = 30;
+
+    private readonly Dictionary<Player, Nearby> _nearby = [];
     private readonly IEntityManager _entityManager;
     private readonly IEventDispatcher _eventDispatcher;
 
@@ -13,10 +18,14 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
     {
         _entityManager = entityManager;
         _eventDispatcher = eventDispatcher;
+
+        // A change of an area near a player changes what is checked on its updates.
+        ChangeMargin = NearbyMargin;
     }
 
     // Areas are exact.
     protected override float StreamOutMargin => 0;
+    protected override float IdleTolerance => 0;
 
     // Nothing is created for an area.
     protected override int MaxStreamInsPerUpdate => int.MaxValue;
@@ -52,6 +61,55 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
     {
         ArgumentNullException.ThrowIfNull(points);
         return Add(new DynamicPolygon(points.ToArray(), minZ, maxZ), virtualWorld, interior, parent);
+    }
+
+    public override void UpdatePlayer(Player player, in StreamObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        if (!_nearby.TryGetValue(player, out var nearby))
+        {
+            _nearby[player] = nearby = new Nearby();
+        }
+
+        // Before the update, so an event handler which removes the player also removes this.
+        FindNearby(nearby, observer.Position);
+        base.UpdatePlayer(player, observer);
+    }
+
+    public override void RemovePlayer(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        _nearby.Remove(player);
+        base.RemovePlayer(player);
+    }
+
+    // Raises the enter and leave events of a player which moved. Only the areas which were near the player are checked.
+    public void CheckNearby(Player player)
+    {
+        if (!_nearby.TryGetValue(player, out var nearby))
+        {
+            return;
+        }
+
+        var observer = StreamObserver.FromPlayer(player);
+        var point = observer.Position;
+        if (Vector2.DistanceSquared(new Vector2(point.X, point.Y), nearby.Center) > NearbyMargin * NearbyMargin)
+        {
+            FindNearby(nearby, point);
+        }
+
+        foreach (var area in nearby.Areas)
+        {
+            var inside = area.Contains(point);
+            if (inside != IsStreamedIn(player, area) && Index.Contains(area) && (!inside || IsAvailable(player, area, observer)))
+            {
+                // The full update raises the events. It changes the list, so stop here.
+                UpdatePlayer(player, observer);
+                return;
+            }
+        }
     }
 
     public bool IsPlayerInArea(Player player, DynamicArea area)
@@ -101,6 +159,13 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
         _eventDispatcher.Invoke("OnPlayerLeaveDynamicArea", player.Entity, item.Entity);
     }
 
+    private void FindNearby(Nearby nearby, Vector3 point)
+    {
+        nearby.Center = new Vector2(point.X, point.Y);
+        nearby.Areas.Clear();
+        Index.Query(point, NearbyMargin, nearby.Areas);
+    }
+
     private T Add<T>(T area, int virtualWorld, int interior, EntityId parent) where T : DynamicArea
     {
         area.VirtualWorld = virtualWorld;
@@ -108,5 +173,11 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
         _entityManager.AddComponent(EntityId.NewEntityId(), parent, area);
         Index.Add(area);
         return area;
+    }
+
+    private sealed class Nearby
+    {
+        public Vector2 Center { get; set; }
+        public List<DynamicArea> Areas { get; } = [];
     }
 }

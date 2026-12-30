@@ -16,6 +16,13 @@ public static class DynamicAreaExtensions
         public IServiceCollection AddDynamicAreas()
         {
             services.AddStreamLayer<DynamicAreaStreamer>();
+
+            // Adding a system twice would invoke its events twice.
+            if (services.All(x => x.ServiceType != typeof(DynamicAreaSystem)))
+            {
+                services.AddSystem<DynamicAreaSystem>();
+            }
+
             services.TryAddSingleton<IDynamicAreaService>(x => x.GetRequiredService<DynamicAreaStreamer>());
             return services;
         }

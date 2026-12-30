@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming/SampSharp.OpenMp.Extensions.Streaming.csproj" />
     <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Pickups/SampSharp.OpenMp.Extensions.Streaming.Pickups.csproj" />
+    <ProjectReference Include="../../src/SampSharp.OpenMp.Extensions.Streaming.Areas/SampSharp.OpenMp.Extensions.Streaming.Areas.csproj" />
     <Compile Include="../../test/Shared/Fakes.cs" LinkBase="Shared" />
   </ItemGroup>
 
