@@ -7,11 +7,13 @@ namespace TestMode.Streaming.Scenarios;
 
 public class LobbySystem : ISystem
 {
+    private static readonly System.Numerics.Vector3 AboveGround = new(0, 0, 5);
+
     [Event]
     public void OnGameModeInit(IServerService server)
     {
         server.SetGameModeText("Streaming test");
-        server.AddPlayerClass(0, Locations.Lobby, 0);
+        server.AddPlayerClass(0, Locations.Lobby + AboveGround, 0, Weapon.Deagle, 500);
     }
 
     [Event]
@@ -19,6 +21,9 @@ public class LobbySystem : ISystem
     {
         player.SendClientMessage(Color.Yellow, "Streaming test mode. Type /scenarios for the list.");
     }
+
+    [PlayerCommand("kill")]
+    public void Kill(Player player) => player.Health = 0;
 
     [PlayerCommand("scenarios")]
     public void Scenarios(Player player)
@@ -58,7 +63,7 @@ public class LobbySystem : ISystem
 
     private static void Teleport(Player player, IStreamingService streaming, System.Numerics.Vector3 position)
     {
-        player.Position = position;
+        player.Position = position + AboveGround;
         streaming.Update(player);
     }
 }

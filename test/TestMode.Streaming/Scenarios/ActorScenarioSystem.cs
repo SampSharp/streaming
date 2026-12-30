@@ -10,9 +10,12 @@ public class ActorScenarioSystem : ISystem
     [Event]
     public void OnGameModeInit(IDynamicActorService actors)
     {
-        for (var i = 0; i < 8; i++)
+        // Skin 74 does not exist.
+        int[] skins = [70, 71, 72, 73, 75, 76, 77, 78];
+
+        for (var i = 0; i < skins.Length; i++)
         {
-            var actor = actors.CreateActor(70 + i, Locations.Actors + new Vector3((i - 4) * 3, 0, 0), 180, streamDistance: 60);
+            var actor = actors.CreateActor(skins[i], Locations.Actors + new Vector3((i - 4) * 3, 0, 0), 180, streamDistance: 60);
             actor.ApplyAnimation("DEALER", "DEALER_IDLE", 4.1f, true, false, false, false, TimeSpan.Zero);
             actor.IsInvulnerable = false;
         }

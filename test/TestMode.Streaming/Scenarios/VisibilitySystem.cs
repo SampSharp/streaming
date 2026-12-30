@@ -63,4 +63,10 @@ public class VisibilitySystem : ISystem
     {
         player.SendClientMessage(Color.Gray, $"An actor with skin {actor.Skin} streamed in.");
     }
+
+    [Event]
+    public void OnDynamicStreamOut(DynamicActor actor, Player player)
+    {
+        player.SendClientMessage(Color.Gray, $"An actor with skin {actor.Skin} streamed out.");
+    }
 }
