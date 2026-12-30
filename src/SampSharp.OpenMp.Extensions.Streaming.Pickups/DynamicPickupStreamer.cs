@@ -19,7 +19,6 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
 
     // Reused between updates.
     private readonly List<(Player Player, StreamObserver Observer)> _players = [];
-    private readonly List<DynamicPickup> _nearby = [];
     private readonly HashSet<DynamicPickup> _current = [];
     private readonly List<(Player Player, DynamicPickup Item, bool In)> _events = [];
 
@@ -201,22 +200,20 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
     // Only the pickups near each player are looked at.
     private void UpdateSeeing()
     {
-        foreach (var (player, observer) in _players)
+        foreach (var (player, _) in _players)
         {
             if (!_seeing.TryGetValue(player, out var seeing))
             {
                 _seeing[player] = seeing = [];
             }
 
-            _nearby.Clear();
-            Index.Query(observer.ViewPosition, StreamOutMargin + observer.LookAhead.Length(), _nearby);
-
             _current.Clear();
-            foreach (var item in _nearby)
+            var nearby = GetNearby(player);
+            for (var i = 0; i < nearby.Count; i++)
             {
+                var (item, distance) = nearby[i];
                 var margin = seeing.Contains(item) ? StreamOutMargin : 0;
-                if (GetHandle(item) is not null && observer.DistanceTo(item.Position) <= item.StreamDistance + margin &&
-                    IsAvailable(item, player, observer))
+                if (GetHandle(item) is not null && distance <= item.StreamDistance + margin)
                 {
                     _current.Add(item);
 

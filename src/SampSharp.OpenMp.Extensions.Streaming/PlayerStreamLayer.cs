@@ -38,9 +38,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
 
         StreamOutMargin = options.StreamOutMargin;
         _maxStreamInsPerUpdate = Math.Max(1, options.MaxStreamInsPerUpdate);
-        _maxSkippedUpdates = options.UpdateInterval > TimeSpan.Zero
-            ? Math.Max(0, (int)Math.Ceiling(options.IdleUpdateInterval / options.UpdateInterval) - 1)
-            : 0;
+        _maxSkippedUpdates = options.MaxSkippedUpdates;
         Index = new StreamIndex<TItem>(options);
         Index.Removed += OnItemRemoved;
         Index.Changed += OnItemChanged;
@@ -449,12 +447,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     private bool IsUnchanged(Player player, in Settled settled, in StreamObserver observer)
     {
         var last = settled.Observer;
-        var tolerance = IdleTolerance * IdleTolerance;
-        if (observer.VirtualWorld != last.VirtualWorld || observer.Interior != last.Interior ||
-            Vector3.DistanceSquared(observer.Position, last.Position) > tolerance ||
-            Vector3.DistanceSquared(observer.ViewPosition, last.ViewPosition) > tolerance ||
-            Vector3.DistanceSquared(observer.LookAhead, last.LookAhead) > tolerance ||
-            GetMaxStreamed(player) != settled.Limit)
+        if (!observer.IsCloseTo(last, IdleTolerance) || GetMaxStreamed(player) != settled.Limit)
         {
             return false;
         }

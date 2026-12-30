@@ -52,6 +52,16 @@ public readonly record struct StreamObserver(Vector3 Position, Vector3 ViewPosit
         return new StreamObserver(position, view, player.VirtualWorld, player.Interior, offset);
     }
 
+    // Whether nothing which decides what is streamed in differs more than the tolerance.
+    internal bool IsCloseTo(in StreamObserver other, float tolerance)
+    {
+        var max = tolerance * tolerance;
+        return VirtualWorld == other.VirtualWorld && Interior == other.Interior &&
+               Vector3.DistanceSquared(Position, other.Position) <= max &&
+               Vector3.DistanceSquared(ViewPosition, other.ViewPosition) <= max &&
+               Vector3.DistanceSquared(LookAhead, other.LookAhead) <= max;
+    }
+
     /// <summary>
     /// Gets the distance from a point to the view position or the expected position, whichever is nearest.
     /// </summary>

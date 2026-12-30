@@ -118,6 +118,13 @@ public class StreamingBenchmarks
         _globalLayer.Update();
     }
 
+    // What is left for one tick: the players are collected over the ticks before it.
+    [Benchmark]
+    public void GlobalApply()
+    {
+        _globalLayer.Update();
+    }
+
     [Benchmark]
     public void Change100Items()
     {

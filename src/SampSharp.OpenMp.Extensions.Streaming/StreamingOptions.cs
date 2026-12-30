@@ -16,6 +16,11 @@ public class StreamingOptions
     /// </summary>
     public TimeSpan IdleUpdateInterval { get; set; } = TimeSpan.FromSeconds(2);
 
+    // How many updates in a row a player for which nothing changed may be skipped.
+    internal int MaxSkippedUpdates => UpdateInterval > TimeSpan.Zero
+        ? Math.Max(0, (int)Math.Ceiling(IdleUpdateInterval / UpdateInterval) - 1)
+        : 0;
+
     /// <summary>
     /// Gets or sets how far beyond its stream distance an item which is streamed in remains so. This prevents items
     /// from streaming in and out when a player moves around the edge of the stream distance.
