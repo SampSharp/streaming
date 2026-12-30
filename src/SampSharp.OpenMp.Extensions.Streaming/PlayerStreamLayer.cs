@@ -514,7 +514,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     private void StreamInPending(Player player, Dictionary<TItem, THandle> streamed, Buffers buffers)
     {
         var pending = buffers.Candidates;
-        pending.RemoveAll(x => streamed.ContainsKey(x.Item));
+        StreamCandidate<TItem>.RemoveStreamed(pending, streamed);
         pending.Sort(StreamCandidate<TItem>.Order);
 
         var created = 0;

@@ -27,6 +27,9 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
     private readonly StreamingOptions _options;
     private readonly HashSet<T> _attached = [];
 
+    // Reused between updates; null while it is in use.
+    private List<T>? _following = [];
+
     // When each cell of the world last changed, so players which stand still elsewhere need no update.
     private const float CellSize = 200;
     private const int MaxMarkedCells = 256;
@@ -118,7 +121,11 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
             return;
         }
 
-        foreach (var item in _attached.ToArray())
+        var following = _following ?? [];
+        _following = null;
+        following.AddRange(_attached);
+
+        foreach (var item in following)
         {
             // Moving an earlier item may have destroyed this one.
             if (_entries.ContainsKey(item))
@@ -126,6 +133,9 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
                 item.Follow();
             }
         }
+
+        following.Clear();
+        _following = following;
     }
 
     // How far beyond the bounds of an item a change of it matters.

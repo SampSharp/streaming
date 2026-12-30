@@ -13,6 +13,9 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
     private readonly IWorldService _worldService;
     private readonly HashSet<DynamicObject> _moving = [];
 
+    // Reused between updates; null while it is in use.
+    private List<DynamicObject>? _advancing = [];
+
     // Objects which are attached to other objects, and to which player object each of their instances is attached.
     private readonly HashSet<DynamicObject> _children = [];
     private readonly Dictionary<PlayerObject, PlayerObject> _parents = [];
@@ -114,7 +117,16 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
         base.Update();
         AttachChildren();
 
-        foreach (var item in _moving.ToArray())
+        if (_moving.Count == 0)
+        {
+            return;
+        }
+
+        var advancing = _advancing ?? [];
+        _advancing = null;
+        advancing.AddRange(_moving);
+
+        foreach (var item in advancing)
         {
             // An event handler for an earlier object may have destroyed or stopped this one.
             if (!item.IsMoving || !Index.Contains(item))
@@ -127,6 +139,9 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
                 _eventDispatcher.Invoke("OnDynamicObjectMoved", item.Entity);
             }
         }
+
+        advancing.Clear();
+        _advancing = advancing;
     }
 
     protected override PlayerObject StreamIn(Player player, DynamicObject item)
@@ -232,7 +247,8 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
                 continue;
             }
 
-            foreach (var (player, handle) in GetViewers(child).ToArray())
+            // Recreating changes what one player has streamed in, not who the players are.
+            foreach (var (player, handle) in GetViewers(child))
             {
                 if (!ReferenceEquals(_parents.GetValueOrDefault(handle), GetHandle(player, parent)))
                 {

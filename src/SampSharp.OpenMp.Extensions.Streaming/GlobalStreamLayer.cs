@@ -234,7 +234,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
             }
         }
 
-        _candidates.RemoveAll(x => _streamed.ContainsKey(x.Item));
+        StreamCandidate<TItem>.RemoveStreamed(_candidates, _streamed);
         _candidates.Sort(StreamCandidate<TItem>.Order);
 
         var created = 0;
