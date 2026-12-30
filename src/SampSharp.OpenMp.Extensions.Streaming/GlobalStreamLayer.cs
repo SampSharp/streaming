@@ -348,7 +348,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
 
         foreach (var item in _query)
         {
-            nearby.HasFilter |= item.Filter is not null;
+            nearby.HasFilter |= item.HasPolledFilter;
 
             var distance = observer.DistanceTo(item.Position);
             if (distance <= item.StreamDistance + StreamOutMargin && item.IsAvailableTo(player, observer))

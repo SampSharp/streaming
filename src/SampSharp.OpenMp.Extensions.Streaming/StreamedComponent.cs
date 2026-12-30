@@ -14,6 +14,7 @@ public abstract class StreamedComponent : Component
     private int _interior = -1;
     private bool _isEnabled = true;
     private Func<Player, bool>? _filter;
+    private bool _isFilterPolled = true;
     private bool _visibleByDefault = true;
 
     // The players for which the visibility differs from the default.
@@ -138,6 +139,35 @@ public abstract class StreamedComponent : Component
             MarkUrgent();
         }
     }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether <see cref="Filter" /> is asked again on every update of a player, which is
+    /// the default. Set it to <see langword="false" /> and call <see cref="RefreshFilter" /> when the outcome changes, so
+    /// players which stand still near the item can be skipped.
+    /// </summary>
+    public bool IsFilterPolled
+    {
+        get => _isFilterPolled;
+        set
+        {
+            if (_isFilterPolled != value)
+            {
+                _isFilterPolled = value;
+                MarkUrgent();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Has <see cref="Filter" /> asked again on the next server tick.
+    /// </summary>
+    public void RefreshFilter()
+    {
+        MarkUrgent();
+    }
+
+    // Whether the outcome of the filter can change without the layers being told.
+    internal bool HasPolledFilter => _filter is not null && _isFilterPolled;
 
     /// <summary>
     /// Gets a value indicating whether every player, also one which connects later, may see the item.

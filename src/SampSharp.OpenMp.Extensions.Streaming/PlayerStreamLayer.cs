@@ -491,7 +491,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
             pinned.IsAvailableTo(player, observer))
         {
             buffers.Selected.Add(pinned);
-            buffers.HasFilter |= pinned.Filter is not null;
+            buffers.HasFilter |= pinned.HasPolledFilter;
         }
     }
 
@@ -578,7 +578,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
 
         public readonly void Visit(TItem item)
         {
-            buffers.HasFilter |= item.Filter is not null;
+            buffers.HasFilter |= item.HasPolledFilter;
 
             var isStreamedIn = streamed.ContainsKey(item);
             if (!item.IsAvailableTo(player, observer) || !layer.TryGetDistance(item, observer, isStreamedIn, out var distance))

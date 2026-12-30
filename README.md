@@ -36,7 +36,7 @@ Every streamed item is a component on its own entity, so it takes components, pa
   checked on every update which a player sends.
   `IStreamingService.Update(player)` updates one immediately, for example after a teleport.
 - A player which stands still is skipped while nothing changes near it, and updated anyway every
-  `StreamingOptions.IdleUpdateInterval` (2 s). Players near items with a `Filter` are never skipped.
+  `StreamingOptions.IdleUpdateInterval` (2 s). Players near items with a polled `Filter` are never skipped.
 - An item is in range within its `StreamDistance` in the same virtual world and interior (-1 is every one). Once
   streamed in, it stays until it is `StreamOutMargin` further away.
 - When more is in range than the limit (`MaxStreamedPerPlayer`, `MaxStreamed`), a higher `Priority` wins, then the
@@ -47,7 +47,8 @@ Every streamed item is a component on its own entity, so it takes components, pa
 
 Every item is visible to every player by default, including players which connect later. `HideForAll()` with
 `ShowFor(player)` shows one to chosen players, `HideFor(player)` excludes one player and `ShowForAll()` resets this. A
-change applies on the next server tick. `Filter` adds a condition of your own.
+change applies on the next server tick. `Filter` adds a condition of your own. It is asked on every update; with
+`IsFilterPolled = false` it is only asked again after `RefreshFilter()`, or every `IdleUpdateInterval`, which is cheaper.
 
 open.mp has actors only for all players at once, so for a dynamic actor the streamer stops the message which shows it
 to a player who may not see it. open.mp still counts that actor as streamed in for the player, including for its limit
