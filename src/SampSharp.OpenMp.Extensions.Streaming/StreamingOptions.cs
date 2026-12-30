@@ -25,7 +25,7 @@ public class StreamingOptions
     /// <summary>
     /// Gets or sets the maximum depth of the quadtree.
     /// </summary>
-    public int QuadtreeDepth { get; set; } = 7;
+    public int QuadtreeDepth { get; set; } = 10;
 
     /// <summary>
     /// Gets or sets the maximum number of items which a layer creates in one update of a player, so a teleport does not

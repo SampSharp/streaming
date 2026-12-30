@@ -109,4 +109,53 @@ public class QuadtreeTests
             Query(tree, point, margin).ShouldBe(expected);
         }
     }
+
+    [Fact]
+    public void Query_should_match_brute_force_while_cells_are_divided_and_emptied()
+    {
+        var tree = new Quadtree<int>(500);
+        var random = new Random(7);
+        var circles = new Dictionary<int, (QuadtreeEntry<int> Entry, Vector2 Center, float Radius)>();
+
+        // Clustered, with many on the same spot, and partly outside the divided area.
+        Vector2 Point() => random.Next(4) == 0
+            ? new Vector2(20, 20)
+            : new Vector2(random.Next(-700, 700), random.Next(-700, 700)) / (random.Next(2) == 0 ? 10 : 1);
+
+        for (var i = 0; i < 4000; i++)
+        {
+            var radius = random.Next(20) == 0 ? 800 : random.Next(0, 60);
+            var center = Point();
+            var action = circles.Count < 300 ? 0 : random.Next(3);
+
+            if (action == 0)
+            {
+                circles.Add(i, (tree.Insert(i, center, radius), center, radius));
+            }
+            else
+            {
+                var (id, circle) = circles.ElementAt(random.Next(circles.Count));
+                if (action == 1)
+                {
+                    tree.Remove(circle.Entry);
+                    circles.Remove(id);
+                }
+                else
+                {
+                    tree.Update(circle.Entry, center, radius);
+                    circles[id] = (circle.Entry, center, radius);
+                }
+            }
+
+            if (i % 50 != 0)
+            {
+                continue;
+            }
+
+            var point = Point();
+            var expected = circles.Where(x => Vector2.Distance(x.Value.Center, point) <= x.Value.Radius + 5).Select(x => x.Key).Order();
+            Query(tree, point, 5).ShouldBe(expected);
+            tree.Count.ShouldBe(circles.Count);
+        }
+    }
 }

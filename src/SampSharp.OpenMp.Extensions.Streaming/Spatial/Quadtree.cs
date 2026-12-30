@@ -9,9 +9,13 @@ namespace SampSharp.Entities.SAMP.Streaming.Spatial;
 /// <typeparam name="T">The type of the stored values.</typeparam>
 public sealed class Quadtree<T>
 {
+    // A cell is divided when it holds more than this, so there are small cells where there is much to tell apart and
+    // large ones where there is not.
+    private const int Capacity = 32;
+
     // An entry does not go into a cell which is much smaller than its radius, so one large circle does not widen the
     // reach of many small cells.
-    private const float MaxRadiusPerHalfSize = 8;
+    private const float MaxRadiusPerHalfSize = 64;
 
     private readonly int _maxDepth;
     private readonly Node _root;
@@ -21,13 +25,13 @@ public sealed class Quadtree<T>
     /// </summary>
     /// <param name="halfSize">Half the width of the subdivided area, which is centered on the origin.</param>
     /// <param name="maxDepth">The maximum depth of the tree.</param>
-    public Quadtree(float halfSize = 6000, int maxDepth = 7)
+    public Quadtree(float halfSize = 6000, int maxDepth = 10)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(halfSize);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDepth);
 
         _maxDepth = maxDepth;
-        _root = new Node(null, Vector2.Zero, halfSize);
+        _root = new Node(null, Vector2.Zero, halfSize, 0);
     }
 
     /// <summary>Gets the number of entries.</summary>
@@ -181,44 +185,88 @@ public sealed class Quadtree<T>
         }
     }
 
+    private static bool FitsInChild(Node node, Vector2 center, float radius)
+    {
+        return radius <= node.HalfSize / 2 * MaxRadiusPerHalfSize &&
+               MathF.Abs(center.X - node.Center.X) <= node.HalfSize && MathF.Abs(center.Y - node.Center.Y) <= node.HalfSize;
+    }
+
+    private static Node GetChild(Node node, Vector2 center)
+    {
+        var half = node.HalfSize / 2;
+        var east = center.X >= node.Center.X;
+        var north = center.Y >= node.Center.Y;
+        var index = (east ? 1 : 0) + (north ? 2 : 0);
+
+        return node.Children![index] ??= new Node(node, node.Center + new Vector2(east ? half : -half, north ? half : -half), half,
+            node.Depth + 1);
+    }
+
     private Node FindNode(Vector2 center, float radius)
     {
         var node = _root;
 
-        if (MathF.Abs(center.X) > node.HalfSize || MathF.Abs(center.Y) > node.HalfSize)
+        while (node.Children is not null && FitsInChild(node, center, radius))
         {
-            return node;
-        }
-
-        for (var depth = 0; depth < _maxDepth; depth++)
-        {
-            var half = node.HalfSize / 2;
-            if (radius > half * MaxRadiusPerHalfSize)
-            {
-                break;
-            }
-
-            var east = center.X >= node.Center.X;
-            var north = center.Y >= node.Center.Y;
-            var index = (east ? 1 : 0) + (north ? 2 : 0);
-
-            node.Children ??= new Node?[4];
-            node = node.Children[index] ??= new Node(node, node.Center + new Vector2(east ? half : -half, north ? half : -half), half);
+            node = GetChild(node, center);
         }
 
         return node;
     }
 
-    private static void Add(QuadtreeEntry<T> entry, Node node)
+    // Cells are only divided where there is much to tell apart.
+    private void Split(Node node)
+    {
+        node.Children = new Node?[4];
+
+        for (var i = node.Entries.Count - 1; i >= 0; i--)
+        {
+            var entry = node.Entries[i];
+            if (!FitsInChild(node, entry.Center, entry.Radius))
+            {
+                continue;
+            }
+
+            var last = node.Entries[^1];
+            node.Entries[i] = last;
+            last.Index = i;
+            node.Entries.RemoveAt(node.Entries.Count - 1);
+
+            var child = GetChild(node, entry.Center);
+            Store(entry, child);
+            child.Count++;
+            child.Include(entry.Center, entry.Center, entry.Radius);
+        }
+
+        foreach (var child in node.Children)
+        {
+            if (child is not null && child.Entries.Count > Capacity && child.Depth < _maxDepth)
+            {
+                Split(child);
+            }
+        }
+    }
+
+    private static void Store(QuadtreeEntry<T> entry, Node node)
     {
         entry.Node = node;
         entry.Index = node.Entries.Count;
         node.Entries.Add(entry);
+    }
+
+    private void Add(QuadtreeEntry<T> entry, Node node)
+    {
+        Store(entry, node);
 
         for (var n = node; n is not null; n = n.Parent)
         {
             n.Count++;
             n.Include(entry.Center, entry.Center, entry.Radius);
+        }
+
+        if (node.Children is null && node.Entries.Count > Capacity && node.Depth < _maxDepth)
+        {
+            Split(node);
         }
     }
 
@@ -245,7 +293,7 @@ public sealed class Quadtree<T>
         }
     }
 
-    private sealed class Node(Node? parent, Vector2 center, float halfSize)
+    private sealed class Node(Node? parent, Vector2 center, float halfSize, int depth)
     {
         private Vector2 _min = new(float.PositiveInfinity);
         private Vector2 _max = new(float.NegativeInfinity);
@@ -253,6 +301,7 @@ public sealed class Quadtree<T>
         public Node? Parent { get; } = parent;
         public Vector2 Center { get; } = center;
         public float HalfSize { get; } = halfSize;
+        public int Depth { get; } = depth;
         public List<QuadtreeEntry<T>> Entries { get; } = [];
         public Node?[]? Children { get; set; }
         public int Count { get; set; }
