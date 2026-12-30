@@ -81,12 +81,12 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     /// <summary>
     /// Gets the players which are being streamed to, with their last snapshot.
     /// </summary>
-    protected IReadOnlyDictionary<Player, StreamObserver> Observers => _observers;
+    protected DictionaryView<Player, StreamObserver> Observers => new(_observers);
 
     /// <summary>
     /// Gets the items which are streamed in.
     /// </summary>
-    protected IReadOnlyDictionary<TItem, THandle> StreamedItems => _streamed;
+    protected DictionaryView<TItem, THandle> StreamedItems => new(_streamed);
 
     /// <inheritdoc />
     public void UpdatePlayer(Player player, in StreamObserver observer)

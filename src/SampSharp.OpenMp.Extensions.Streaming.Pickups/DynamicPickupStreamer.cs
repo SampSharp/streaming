@@ -233,7 +233,11 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
             }
 
             seeing.Clear();
-            seeing.UnionWith(_current);
+            // Not UnionWith, which allocates.
+            foreach (var item in _current)
+            {
+                seeing.Add(item);
+            }
         }
     }
 }
