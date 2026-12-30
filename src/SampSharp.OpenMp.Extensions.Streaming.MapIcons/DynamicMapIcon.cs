@@ -11,6 +11,13 @@ public class DynamicMapIcon : StreamedComponent
     private Color _color;
     private MapIconType _style;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicMapIcon" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicMapIcon() : this(default, default, default, default, 0)
+    {
+    }
+
     internal DynamicMapIcon(Vector3 position, MapIcon icon, Color color, MapIconType style, float streamDistance)
         : base(position, streamDistance)
     {
@@ -20,7 +27,7 @@ public class DynamicMapIcon : StreamedComponent
     }
 
     /// <summary>Gets or sets the icon.</summary>
-    public MapIcon Icon
+    public virtual MapIcon Icon
     {
         get => _icon;
         set
@@ -31,7 +38,7 @@ public class DynamicMapIcon : StreamedComponent
     }
 
     /// <summary>Gets or sets the color.</summary>
-    public Color Color
+    public virtual Color Color
     {
         get => _color;
         set
@@ -42,7 +49,7 @@ public class DynamicMapIcon : StreamedComponent
     }
 
     /// <summary>Gets or sets where the icon is shown.</summary>
-    public MapIconType Style
+    public virtual MapIconType Style
     {
         get => _style;
         set

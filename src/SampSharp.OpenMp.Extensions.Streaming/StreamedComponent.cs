@@ -30,6 +30,15 @@ public abstract class StreamedComponent : Component
     private HashSet<Player>? _exceptions;
 
     private Func<Vector3>? _follow;
+    private Component? _attachedTo;
+    private Vector3 _attachmentOffset;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="StreamedComponent" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected StreamedComponent() : this(default, 0f)
+    {
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StreamedComponent" /> class.
@@ -65,7 +74,7 @@ public abstract class StreamedComponent : Component
     /// Gets or sets the distance from which the item is streamed in; <see cref="float.PositiveInfinity" /> for any
     /// distance.
     /// </summary>
-    public float StreamDistance
+    public virtual float StreamDistance
     {
         get => _streamDistance;
         set
@@ -80,7 +89,7 @@ public abstract class StreamedComponent : Component
     /// Gets or sets the virtual world in which the item is streamed in, or -1 for every virtual world. It is also -1
     /// when there is more than one, see <see cref="VirtualWorlds" />.
     /// </summary>
-    public int VirtualWorld
+    public virtual int VirtualWorld
     {
         get => _virtualWorld;
         set
@@ -96,7 +105,7 @@ public abstract class StreamedComponent : Component
     /// Gets or sets the interior in which the item is streamed in, or -1 for every interior. It is also -1 when there is
     /// more than one, see <see cref="Interiors" />.
     /// </summary>
-    public int Interior
+    public virtual int Interior
     {
         get => _interior;
         set
@@ -110,12 +119,12 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Gets the virtual worlds in which the item is streamed in; empty for every virtual world.
     /// </summary>
-    public IReadOnlyList<int> VirtualWorlds => _virtualWorlds ?? (_virtualWorld == -1 ? [] : [_virtualWorld]);
+    public virtual IReadOnlyList<int> VirtualWorlds => _virtualWorlds ?? (_virtualWorld == -1 ? [] : [_virtualWorld]);
 
     /// <summary>
     /// Gets the interiors in which the item is streamed in; empty for every interior.
     /// </summary>
-    public IReadOnlyList<int> Interiors => _interiors ?? (_interior == -1 ? [] : [_interior]);
+    public virtual IReadOnlyList<int> Interiors => _interiors ?? (_interior == -1 ? [] : [_interior]);
 
     /// <summary>
     /// Sets the virtual worlds in which the item is streamed in. None means every virtual world.
@@ -123,7 +132,7 @@ public abstract class StreamedComponent : Component
     /// <param name="virtualWorlds">The virtual worlds.</param>
     /// <exception cref="NotSupportedException">The item cannot be in more than one virtual world, such as an actor.
     /// </exception>
-    public void SetVirtualWorlds(params ReadOnlySpan<int> virtualWorlds)
+    public virtual void SetVirtualWorlds(params ReadOnlySpan<int> virtualWorlds)
     {
         var values = virtualWorlds.ToArray().Distinct().ToArray();
         if (values.Length <= 1)
@@ -151,7 +160,7 @@ public abstract class StreamedComponent : Component
     /// Sets the interiors in which the item is streamed in. None means every interior.
     /// </summary>
     /// <param name="interiors">The interiors.</param>
-    public void SetInteriors(params ReadOnlySpan<int> interiors)
+    public virtual void SetInteriors(params ReadOnlySpan<int> interiors)
     {
         var values = interiors.ToArray().Distinct().ToArray();
         if (values.Length <= 1)
@@ -174,7 +183,7 @@ public abstract class StreamedComponent : Component
     /// Gets or sets the priority. When more items are in range than the limit allows, items with a higher priority are
     /// streamed in first; items of equal priority by distance.
     /// </summary>
-    public int Priority
+    public virtual int Priority
     {
         get => _priority;
         set
@@ -190,7 +199,7 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Gets or sets a value indicating whether the item is streamed in at all.
     /// </summary>
-    public bool IsEnabled
+    public virtual bool IsEnabled
     {
         get => _isEnabled;
         set
@@ -206,7 +215,7 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Gets or sets a filter which decides per player whether the item may be streamed in.
     /// </summary>
-    public Func<Player, bool>? Filter
+    public virtual Func<Player, bool>? Filter
     {
         get => _filter;
         set
@@ -221,7 +230,7 @@ public abstract class StreamedComponent : Component
     /// the default. Set it to <see langword="false" /> and call <see cref="RefreshFilter" /> when the outcome changes, so
     /// players which stand still near the item can be skipped.
     /// </summary>
-    public bool IsFilterPolled
+    public virtual bool IsFilterPolled
     {
         get => _isFilterPolled;
         set
@@ -237,7 +246,7 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Has <see cref="Filter" /> asked again on the next server tick.
     /// </summary>
-    public void RefreshFilter()
+    public virtual void RefreshFilter()
     {
         MarkUrgent();
     }
@@ -250,7 +259,7 @@ public abstract class StreamedComponent : Component
     /// area counts, at the position of the player; its virtual world, interior and visibility do not. Nobody gets the item
     /// once a <see cref="Component" /> which is its area is destroyed.
     /// </summary>
-    public IStreamArea? Area
+    public virtual IStreamArea? Area
     {
         get => _area;
         set
@@ -276,18 +285,18 @@ public abstract class StreamedComponent : Component
     /// Gets a value indicating whether some players in range may be left out, because of the visibility, interiors,
     /// more than one virtual world, <see cref="Filter" /> or <see cref="Area" />.
     /// </summary>
-    public bool IsRestricted => !IsVisibleToEveryone || _interior != -1 || _interiors is not null ||
+    public virtual bool IsRestricted => !IsVisibleToEveryone || _interior != -1 || _interiors is not null ||
                                 _virtualWorlds is not null || _filter is not null || _area is not null;
 
     /// <summary>
     /// Gets a value indicating whether every player, also one which connects later, may see the item.
     /// </summary>
-    public bool IsVisibleToEveryone => _visibleByDefault && _exceptions is not { Count: > 0 };
+    public virtual bool IsVisibleToEveryone => _visibleByDefault && _exceptions is not { Count: > 0 };
 
     /// <summary>
     /// Determines whether a player may see the item. Distance, virtual world and interior are not considered.
     /// </summary>
-    public bool IsVisibleTo(Player player)
+    public virtual bool IsVisibleTo(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
         return _visibleByDefault != (_exceptions?.Contains(player) ?? false);
@@ -339,12 +348,12 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Gets what the item is attached to, or <see langword="null" />.
     /// </summary>
-    public Component? AttachedTo { get; private set; }
+    public virtual Component? AttachedTo => _attachedTo;
 
     /// <summary>
     /// Gets the offset from the position of what the item is attached to.
     /// </summary>
-    public Vector3 AttachmentOffset { get; private set; }
+    public virtual Vector3 AttachmentOffset => _attachmentOffset;
 
     /// <summary>
     /// Gets a value indicating whether the client moves the streamed instances along with what the item is attached to.
@@ -356,7 +365,7 @@ public abstract class StreamedComponent : Component
     /// Attaches the item to a player, so it follows the player until <see cref="Detach" /> or a change of
     /// <see cref="Position" />. The offset is in world axes, except where the client moves the item itself.
     /// </summary>
-    public void AttachTo(Player target, Vector3 offset = default)
+    public virtual void AttachTo(Player target, Vector3 offset = default)
     {
         ArgumentNullException.ThrowIfNull(target);
         Attach(target, () => target.Position, offset);
@@ -365,7 +374,7 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Attaches the item to a vehicle.
     /// </summary>
-    public void AttachTo(Vehicle target, Vector3 offset = default)
+    public virtual void AttachTo(Vehicle target, Vector3 offset = default)
     {
         ArgumentNullException.ThrowIfNull(target);
         Attach(target, () => target.Position, offset);
@@ -374,7 +383,7 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Attaches the item to another streamed item.
     /// </summary>
-    public void AttachTo(StreamedComponent target, Vector3 offset = default)
+    public virtual void AttachTo(StreamedComponent target, Vector3 offset = default)
     {
         ArgumentNullException.ThrowIfNull(target);
 
@@ -392,14 +401,14 @@ public abstract class StreamedComponent : Component
     /// <summary>
     /// Detaches the item, which stays where it is.
     /// </summary>
-    public void Detach()
+    public virtual void Detach()
     {
         if (AttachedTo is null)
         {
             return;
         }
 
-        AttachedTo = null;
+        _attachedTo = null;
         _follow = null;
         Index?.SetAttached(this, false);
         NotifyChanged(StreamedProperty.Attachment);
@@ -433,8 +442,8 @@ public abstract class StreamedComponent : Component
     {
         ValidatePosition(offset);
 
-        AttachedTo = target;
-        AttachmentOffset = offset;
+        _attachedTo = target;
+        _attachmentOffset = offset;
         _follow = position;
         _position = position() + offset;
 

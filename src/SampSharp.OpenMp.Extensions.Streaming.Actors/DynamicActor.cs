@@ -15,6 +15,13 @@ public class DynamicActor : StreamedComponent
     private float _health = 100;
     private bool _invulnerable = true;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicActor" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicActor() : this(0, default, 0, 0)
+    {
+    }
+
     internal DynamicActor(int skin, Vector3 position, float angle, float streamDistance) : base(position, streamDistance)
     {
         _skin = skin;
@@ -24,7 +31,7 @@ public class DynamicActor : StreamedComponent
     /// <summary>
     /// Gets or sets the skin.
     /// </summary>
-    public int Skin
+    public virtual int Skin
     {
         get => _skin;
         set
@@ -37,7 +44,7 @@ public class DynamicActor : StreamedComponent
     /// <summary>
     /// Gets or sets the facing angle in degrees.
     /// </summary>
-    public float Angle
+    public virtual float Angle
     {
         get => _angle;
         set
@@ -50,7 +57,7 @@ public class DynamicActor : StreamedComponent
     /// <summary>
     /// Gets or sets the health. The game mode decides what damage does, see <c>OnPlayerGiveDamageDynamicActor</c>.
     /// </summary>
-    public float Health
+    public virtual float Health
     {
         get => _health;
         set
@@ -63,7 +70,7 @@ public class DynamicActor : StreamedComponent
     /// <summary>
     /// Gets or sets a value indicating whether the actor is invulnerable.
     /// </summary>
-    public bool IsInvulnerable
+    public virtual bool IsInvulnerable
     {
         get => _invulnerable;
         set
@@ -78,7 +85,7 @@ public class DynamicActor : StreamedComponent
     /// <summary>
     /// Applies an animation, also every time the actor is created again.
     /// </summary>
-    public void ApplyAnimation(string library, string name, float delta, bool loop, bool lockX, bool lockY, bool freeze, TimeSpan time)
+    public virtual void ApplyAnimation(string library, string name, float delta, bool loop, bool lockX, bool lockY, bool freeze, TimeSpan time)
     {
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(name);
@@ -89,7 +96,7 @@ public class DynamicActor : StreamedComponent
     /// <summary>
     /// Clears the animation.
     /// </summary>
-    public void ClearAnimations()
+    public virtual void ClearAnimations()
     {
         Animation = null;
         NotifyChanged(StreamedProperty.Movement);

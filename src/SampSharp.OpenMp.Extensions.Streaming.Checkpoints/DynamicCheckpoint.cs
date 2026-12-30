@@ -10,13 +10,20 @@ public class DynamicCheckpoint : StreamedComponent
 {
     private float _size;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicCheckpoint" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicCheckpoint() : this(default, 0, 0)
+    {
+    }
+
     internal DynamicCheckpoint(Vector3 position, float size, float streamDistance) : base(position, streamDistance)
     {
         _size = size;
     }
 
     /// <summary>Gets or sets the size.</summary>
-    public float Size
+    public virtual float Size
     {
         get => _size;
         set

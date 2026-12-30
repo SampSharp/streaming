@@ -7,15 +7,22 @@ namespace SampSharp.Entities.SAMP.Streaming;
 /// </summary>
 public class DynamicCircle : DynamicArea
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicCircle" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicCircle() : this(default, 0f)
+    {
+    }
+
     internal DynamicCircle(Vector2 center, float radius) : base(new Vector3(center, 0), radius)
     {
         Radius = radius;
     }
 
     /// <summary>Gets the radius.</summary>
-    public float Radius { get; }
+    public virtual float Radius { get; }
 
-    private protected override bool ContainsAtOrigin(Vector3 point)
+    protected override bool ContainsAtOrigin(Vector3 point)
     {
         return Vector2.DistanceSquared(new Vector2(point.X, point.Y), new Vector2(Origin.X, Origin.Y)) <= Radius * Radius;
     }
@@ -26,6 +33,13 @@ public class DynamicCircle : DynamicArea
 /// </summary>
 public class DynamicCylinder : DynamicCircle
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicCylinder" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicCylinder() : this(default, 0f, 0f, 0f)
+    {
+    }
+
     internal DynamicCylinder(Vector2 center, float radius, float minZ, float maxZ) : base(center, radius)
     {
         ValidateRange(minZ, maxZ);
@@ -34,12 +48,12 @@ public class DynamicCylinder : DynamicCircle
     }
 
     /// <summary>Gets the lowest height.</summary>
-    public float MinZ { get; }
+    public virtual float MinZ { get; }
 
     /// <summary>Gets the highest height.</summary>
-    public float MaxZ { get; }
+    public virtual float MaxZ { get; }
 
-    private protected override bool ContainsAtOrigin(Vector3 point)
+    protected override bool ContainsAtOrigin(Vector3 point)
     {
         return point.Z >= MinZ && point.Z <= MaxZ && base.ContainsAtOrigin(point);
     }
