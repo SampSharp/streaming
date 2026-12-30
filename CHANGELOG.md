@@ -14,4 +14,5 @@ First version.
 - New items and changes of visibility are applied on the next server tick, without waiting for the update interval.
 - `IsFilterPolled` and `RefreshFilter()` for filters of which you know when the outcome changes.
 - Items can be limited to the players in an area.
+- Items can be in several virtual worlds and interiors.
 - Actors and pickups are collected over the ticks, and not again while a player stands still and nothing changes.

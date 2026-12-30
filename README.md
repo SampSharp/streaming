@@ -41,6 +41,7 @@ Every streamed item is a component on its own entity, so it takes components, pa
   streamed in, it stays until it is `StreamOutMargin` further away.
 - When more is in range than the limit (`MaxStreamedPerPlayer`, `MaxStreamed`), a higher `Priority` wins, then the
   shortest distance. `Filter` excludes items per player.
+- `SetVirtualWorlds(1, 2)` and `SetInteriors(0, 3)` put one item in several. Actors have one virtual world.
 - Spectating players stream around their camera; areas are tested at the player position.
 
 ## Who sees an item

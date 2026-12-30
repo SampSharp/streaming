@@ -95,6 +95,10 @@ public class DynamicActor : StreamedComponent
         NotifyChanged(StreamedProperty.Movement);
     }
 
+    // An actor of open.mp is in one virtual world.
+    /// <inheritdoc />
+    protected override bool SupportsMultipleVirtualWorlds => false;
+
     /// <summary>Not supported: actors are visible to every player.</summary>
     /// <inheritdoc />
     protected override void ValidateVirtualWorld(int virtualWorld)

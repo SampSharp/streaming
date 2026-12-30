@@ -12,6 +12,10 @@ public abstract class StreamedComponent : Component
     private int _priority;
     private int _virtualWorld = -1;
     private int _interior = -1;
+
+    // Only set when there is more than one.
+    private int[]? _virtualWorlds;
+    private int[]? _interiors;
     private bool _isEnabled = true;
     private Func<Player, bool>? _filter;
     private bool _isFilterPolled = true;
@@ -73,7 +77,8 @@ public abstract class StreamedComponent : Component
     }
 
     /// <summary>
-    /// Gets or sets the virtual world in which the item is streamed in, or -1 for every virtual world.
+    /// Gets or sets the virtual world in which the item is streamed in, or -1 for every virtual world. It is also -1
+    /// when there is more than one, see <see cref="VirtualWorlds" />.
     /// </summary>
     public int VirtualWorld
     {
@@ -82,12 +87,14 @@ public abstract class StreamedComponent : Component
         {
             ValidateVirtualWorld(value);
             _virtualWorld = value;
+            _virtualWorlds = null;
             NotifyChanged(StreamedProperty.VirtualWorld);
         }
     }
 
     /// <summary>
-    /// Gets or sets the interior in which the item is streamed in, or -1 for every interior.
+    /// Gets or sets the interior in which the item is streamed in, or -1 for every interior. It is also -1 when there is
+    /// more than one, see <see cref="Interiors" />.
     /// </summary>
     public int Interior
     {
@@ -95,8 +102,72 @@ public abstract class StreamedComponent : Component
         set
         {
             _interior = value;
+            _interiors = null;
             MarkChanged();
         }
+    }
+
+    /// <summary>
+    /// Gets the virtual worlds in which the item is streamed in; empty for every virtual world.
+    /// </summary>
+    public IReadOnlyList<int> VirtualWorlds => _virtualWorlds ?? (_virtualWorld == -1 ? [] : [_virtualWorld]);
+
+    /// <summary>
+    /// Gets the interiors in which the item is streamed in; empty for every interior.
+    /// </summary>
+    public IReadOnlyList<int> Interiors => _interiors ?? (_interior == -1 ? [] : [_interior]);
+
+    /// <summary>
+    /// Sets the virtual worlds in which the item is streamed in. None means every virtual world.
+    /// </summary>
+    /// <param name="virtualWorlds">The virtual worlds.</param>
+    /// <exception cref="NotSupportedException">The item cannot be in more than one virtual world, such as an actor.
+    /// </exception>
+    public void SetVirtualWorlds(params ReadOnlySpan<int> virtualWorlds)
+    {
+        var values = virtualWorlds.ToArray().Distinct().ToArray();
+        if (values.Length <= 1)
+        {
+            VirtualWorld = values.Length == 0 ? -1 : values[0];
+            return;
+        }
+
+        if (!SupportsMultipleVirtualWorlds)
+        {
+            throw new NotSupportedException("This item cannot be in more than one virtual world.");
+        }
+
+        foreach (var value in values)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value, nameof(virtualWorlds));
+        }
+
+        _virtualWorld = -1;
+        _virtualWorlds = values;
+        NotifyChanged(StreamedProperty.VirtualWorld);
+    }
+
+    /// <summary>
+    /// Sets the interiors in which the item is streamed in. None means every interior.
+    /// </summary>
+    /// <param name="interiors">The interiors.</param>
+    public void SetInteriors(params ReadOnlySpan<int> interiors)
+    {
+        var values = interiors.ToArray().Distinct().ToArray();
+        if (values.Length <= 1)
+        {
+            Interior = values.Length == 0 ? -1 : values[0];
+            return;
+        }
+
+        foreach (var value in values)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value, nameof(interiors));
+        }
+
+        _interior = -1;
+        _interiors = values;
+        MarkChanged();
     }
 
     /// <summary>
@@ -203,9 +274,10 @@ public abstract class StreamedComponent : Component
 
     /// <summary>
     /// Gets a value indicating whether some players in range may be left out, because of the visibility, interiors,
-    /// <see cref="Filter" /> or <see cref="Area" />.
+    /// more than one virtual world, <see cref="Filter" /> or <see cref="Area" />.
     /// </summary>
-    public bool IsRestricted => !IsVisibleToEveryone || _interior != -1 || _filter is not null || _area is not null;
+    public bool IsRestricted => !IsVisibleToEveryone || _interior != -1 || _interiors is not null ||
+                                _virtualWorlds is not null || _filter is not null || _area is not null;
 
     /// <summary>
     /// Gets a value indicating whether every player, also one which connects later, may see the item.
@@ -390,10 +462,15 @@ public abstract class StreamedComponent : Component
     {
         return IsEnabled &&
                IsVisibleTo(player) &&
-               (VirtualWorld == -1 || VirtualWorld == observer.VirtualWorld) &&
-               (Interior == -1 || Interior == observer.Interior) &&
+               Matches(_virtualWorld, _virtualWorlds, observer.VirtualWorld) &&
+               Matches(_interior, _interiors, observer.Interior) &&
                (_area is null || IsInArea(observer.Position)) &&
                (Filter is null || Filter(player));
+    }
+
+    private static bool Matches(int single, int[]? several, int value)
+    {
+        return several is null ? single == -1 || single == value : Array.IndexOf(several, value) >= 0;
     }
 
     private bool IsInArea(Vector3 position)
@@ -458,6 +535,11 @@ public abstract class StreamedComponent : Component
     {
         Index?.NotifyChanged(this, property);
     }
+
+    /// <summary>
+    /// Gets a value indicating whether the item can be in more than one virtual world.
+    /// </summary>
+    protected virtual bool SupportsMultipleVirtualWorlds => true;
 
     /// <summary>
     /// Validates a virtual world which is about to be set.
