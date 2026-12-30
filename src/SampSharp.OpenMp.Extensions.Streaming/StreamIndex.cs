@@ -11,6 +11,7 @@ internal interface IStreamIndex
     void UpdatePriority(StreamedComponent item);
     void SetAttached(StreamedComponent item, bool attached);
     void MarkChanged(StreamedComponent item);
+    void MarkUrgent(StreamedComponent item);
 }
 
 /// <summary>
@@ -33,11 +34,12 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
     private readonly int _cellsPerAxis;
     private long _everywhere;
 
-    // The items which were added since the last call to TakeAdded, and where those of that call are.
-    private readonly HashSet<T> _added = [];
-    private long[]? _addedCells;
-    private long _addedEverywhere;
-    private long _addedGeneration;
+    // The items which were added or of which the visibility changed since the last call to TakeUrgent, and where those
+    // of that call are.
+    private readonly HashSet<T> _urgent = [];
+    private long[]? _urgentCells;
+    private long _urgentEverywhere;
+    private long _urgentGeneration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StreamIndex{T}" /> class.
@@ -81,7 +83,7 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
 
         _entries.Add(item, Insert(item));
         item.Index = this;
-        _added.Add(item);
+        _urgent.Add(item);
     }
 
     /// <summary>
@@ -138,35 +140,41 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
         return _everywhere > version || (_cells is not null && _cells[(Cell(point.Y) * _cellsPerAxis) + Cell(point.X)] > version);
     }
 
-    // Remembers where the items are which were added since the last call. Their bounds are read now, as they can change
-    // right after adding.
-    internal bool TakeAdded()
+    // Remembers where the urgent items are. Their bounds are read now, as they can change right after adding.
+    internal bool TakeUrgent()
     {
-        if (_added.Count == 0)
+        if (_urgent.Count == 0)
         {
             return false;
         }
 
-        _addedGeneration++;
-        foreach (var item in _added)
+        _urgentGeneration++;
+        foreach (var item in _urgent)
         {
-            Stamp(_entries[item].Entry, ref _addedCells, ref _addedEverywhere, _addedGeneration);
+            Stamp(_entries[item].Entry, ref _urgentCells, ref _urgentEverywhere, _urgentGeneration);
         }
 
-        _added.Clear();
+        _urgent.Clear();
         return true;
     }
 
-    // Whether the bounds of an item of the last TakeAdded reach a point.
-    internal bool IsNearAdded(Vector2 point)
+    // Whether the bounds of an item of the last TakeUrgent reach a point.
+    internal bool IsNearUrgent(Vector2 point)
     {
-        return _addedEverywhere == _addedGeneration ||
-               (_addedCells is not null && _addedCells[(Cell(point.Y) * _cellsPerAxis) + Cell(point.X)] == _addedGeneration);
+        return _urgentEverywhere == _urgentGeneration ||
+               (_urgentCells is not null && _urgentCells[(Cell(point.Y) * _cellsPerAxis) + Cell(point.X)] == _urgentGeneration);
     }
 
     void IStreamIndex.MarkChanged(StreamedComponent item)
     {
         Mark(_entries[(T)item].Entry);
+    }
+
+    void IStreamIndex.MarkUrgent(StreamedComponent item)
+    {
+        var typed = (T)item;
+        Mark(_entries[typed].Entry);
+        _urgent.Add(typed);
     }
 
     void IStreamIndex.SetAttached(StreamedComponent item, bool attached)
@@ -201,7 +209,7 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
         if (_entries.Remove(typed, out var entry))
         {
             _attached.Remove(typed);
-            _added.Remove(typed);
+            _urgent.Remove(typed);
             Remove(entry);
             item.Index = null;
             Removed?.Invoke(typed);

@@ -8,7 +8,7 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
     private readonly IStreamLayer[] _layers;
     private readonly StreamingOptions _options;
     private readonly TimeProvider _timeProvider;
-    private readonly List<IStreamLayer> _added = [];
+    private readonly List<IStreamLayer> _urgent = [];
     private long _cycleStart;
     private Player[]? _players;
     private int _next;
@@ -29,7 +29,7 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
             StartCycle();
         }
 
-        StreamAddedItems();
+        StreamUrgentItems();
 
         var progress = _options.UpdateInterval > TimeSpan.Zero
             ? _timeProvider.GetElapsedTime(_cycleStart) / _options.UpdateInterval
@@ -117,19 +117,19 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
         Update(player);
     }
 
-    // New items are streamed in right away, without waiting for the turn of each player.
-    private void StreamAddedItems()
+    // New items and changes of visibility are applied right away, without waiting for the turn of each player.
+    private void StreamUrgentItems()
     {
-        _added.Clear();
+        _urgent.Clear();
         foreach (var layer in _layers)
         {
-            if (layer.StartAddedItems())
+            if (layer.StartImmediateUpdates())
             {
-                _added.Add(layer);
+                _urgent.Add(layer);
             }
         }
 
-        if (_added.Count == 0)
+        if (_urgent.Count == 0)
         {
             return;
         }
@@ -142,15 +142,15 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
             }
 
             var observer = StreamObserver.FromPlayer(player, _options.LookAhead);
-            foreach (var layer in _added)
+            foreach (var layer in _urgent)
             {
-                layer.UpdateForAddedItems(player, observer);
+                layer.UpdateImmediately(player, observer);
             }
         }
 
-        foreach (var layer in _added)
+        foreach (var layer in _urgent)
         {
-            layer.FinishAddedItems();
+            layer.FinishImmediateUpdates();
         }
     }
 

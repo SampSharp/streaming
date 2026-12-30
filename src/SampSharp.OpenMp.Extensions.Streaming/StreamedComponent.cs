@@ -118,8 +118,11 @@ public abstract class StreamedComponent : Component
         get => _isEnabled;
         set
         {
-            _isEnabled = value;
-            MarkChanged();
+            if (_isEnabled != value)
+            {
+                _isEnabled = value;
+                MarkUrgent();
+            }
         }
     }
 
@@ -132,7 +135,7 @@ public abstract class StreamedComponent : Component
         set
         {
             _filter = value;
-            MarkChanged();
+            MarkUrgent();
         }
     }
 
@@ -151,8 +154,7 @@ public abstract class StreamedComponent : Component
     }
 
     /// <summary>
-    /// Makes the item visible to a player. Like the other changes of visibility, this applies from the next update of
-    /// the player; see <see cref="IStreamingService.Update" />.
+    /// Makes the item visible to a player. Like the other changes of visibility, this applies on the next server tick.
     /// </summary>
     public virtual void ShowFor(Player player)
     {
@@ -172,9 +174,12 @@ public abstract class StreamedComponent : Component
     /// </summary>
     public virtual void ShowForAll()
     {
-        _visibleByDefault = true;
-        _exceptions = null;
-        MarkChanged();
+        if (!IsVisibleToEveryone)
+        {
+            _visibleByDefault = true;
+            _exceptions = null;
+            MarkUrgent();
+        }
     }
 
     /// <summary>
@@ -183,9 +188,12 @@ public abstract class StreamedComponent : Component
     /// </summary>
     public virtual void HideForAll()
     {
-        _visibleByDefault = false;
-        _exceptions = null;
-        MarkChanged();
+        if (_visibleByDefault || _exceptions is { Count: > 0 })
+        {
+            _visibleByDefault = false;
+            _exceptions = null;
+            MarkUrgent();
+        }
     }
 
     /// <summary>
@@ -331,16 +339,19 @@ public abstract class StreamedComponent : Component
     {
         ArgumentNullException.ThrowIfNull(player);
 
-        if (visible == _visibleByDefault)
-        {
-            _exceptions?.Remove(player);
-        }
-        else
-        {
-            (_exceptions ??= []).Add(player);
-        }
+        var changed = visible == _visibleByDefault
+            ? _exceptions?.Remove(player) ?? false
+            : (_exceptions ??= []).Add(player);
 
-        MarkChanged();
+        if (changed)
+        {
+            MarkUrgent();
+        }
+    }
+
+    private void MarkUrgent()
+    {
+        Index?.MarkUrgent(this);
     }
 
     private void MarkChanged()

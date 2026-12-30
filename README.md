@@ -47,7 +47,7 @@ Every streamed item is a component on its own entity, so it takes components, pa
 
 Every item is visible to every player by default, including players which connect later. `HideForAll()` with
 `ShowFor(player)` shows one to chosen players, `HideFor(player)` excludes one player and `ShowForAll()` resets this. A
-change applies from the next update of the player. `Filter` adds a condition of your own.
+change applies on the next server tick. `Filter` adds a condition of your own.
 
 open.mp has actors only for all players at once, so for a dynamic actor the streamer stops the message which shows it
 to a player who may not see it. open.mp still counts that actor as streamed in for the player, including for its limit

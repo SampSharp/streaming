@@ -170,19 +170,19 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <inheritdoc />
-    public bool StartAddedItems()
+    public bool StartImmediateUpdates()
     {
-        return Index.TakeAdded();
+        return Index.TakeUrgent();
     }
 
     /// <inheritdoc />
-    public void UpdateForAddedItems(Player player, in StreamObserver observer)
+    public void UpdateImmediately(Player player, in StreamObserver observer)
     {
         var point = GetQueryPoint(observer);
         var first = new Vector2(point.X, point.Y);
         var second = first + new Vector2(observer.LookAhead.X, observer.LookAhead.Y);
 
-        if (Index.IsNearAdded(first) || Index.IsNearAdded(second))
+        if (Index.IsNearUrgent(first) || Index.IsNearUrgent(second))
         {
             UpdatePlayer(player, observer);
         }
