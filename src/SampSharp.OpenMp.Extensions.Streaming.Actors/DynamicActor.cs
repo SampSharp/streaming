@@ -96,23 +96,10 @@ public class DynamicActor : StreamedComponent
     }
 
     /// <summary>Not supported: actors are visible to every player.</summary>
-    public override void ShowFor(Player player) => throw PerPlayerNotSupported();
-
-    /// <summary>Not supported: actors are visible to every player.</summary>
-    public override void HideFor(Player player) => throw PerPlayerNotSupported();
-
-    /// <summary>Not supported: set <see cref="StreamedComponent.IsEnabled" /> to hide an actor from every player.</summary>
-    public override void HideForAll() => throw PerPlayerNotSupported();
-
     /// <inheritdoc />
     protected override void ValidateVirtualWorld(int virtualWorld)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(virtualWorld);
-    }
-
-    private static NotSupportedException PerPlayerNotSupported()
-    {
-        return new NotSupportedException("open.mp cannot show or hide an actor for a single player. Use virtual worlds.");
     }
 }
 

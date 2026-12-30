@@ -9,7 +9,9 @@ context.UseEntities().UseDynamicActors();
 var guard = actors.CreateActor(71, new Vector3(0, 0, 3), angle: 90);
 ```
 
-An actor cannot be shown to or hidden from a single player: open.mp has actors only for all players at once.
+`ShowFor`, `HideFor`, `Interior` and `Filter` work per player, although open.mp has actors only for all players at once:
+the streamer stops the message which shows the actor to a player who may not see it. open.mp still counts the actor as
+streamed in for that player, including for its limit of actors per player.
 
 Events: `OnPlayerGiveDamageDynamicActor(Player, DynamicActor, float amount, uint weapon, BodyPart part)`, and
 `OnDynamicStreamIn` and `OnDynamicStreamOut` with a `DynamicActor` and a `Player`.

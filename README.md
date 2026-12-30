@@ -42,7 +42,7 @@ Every streamed item is a component on its own entity, so it takes components, pa
 
 ## Who sees an item
 
-Every item except an actor is visible to every player by default, including players which connect later. `HideForAll()` with
+Every item is visible to every player by default, including players which connect later. `HideForAll()` with
 `ShowFor(player)` shows one to chosen players, `HideFor(player)` excludes one player and `ShowForAll()` resets this. A
 change applies from the next update of the player. `Filter` adds a condition of your own.
 

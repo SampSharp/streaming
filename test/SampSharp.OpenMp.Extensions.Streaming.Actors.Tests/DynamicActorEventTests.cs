@@ -21,7 +21,7 @@ public class DynamicActorEventTests
                 return actor;
             });
         var streamer = new DynamicActorStreamer(entities, world.Object, events, Options.Create(new StreamingOptions()),
-            Options.Create(new DynamicActorOptions()), new FakeActorCapacity());
+            Options.Create(new DynamicActorOptions()), new FakeActorCapacity(), new FakeActorNetwork());
         var item = streamer.CreateActor(71, Vector3.Zero, 0);
         var player = entities.AddPlayer();
         streamer.UpdatePlayer(player, StreamObserver.FromPlayer(player));
@@ -35,6 +35,7 @@ public class DynamicActorEventTests
 
     private sealed class FakeActor() : Actor(default, default)
     {
+        public override int Id => 0;
         public override Vector3 Position { get; set; }
         public override int VirtualWorld { get; set; }
         public override float Angle { get; set; }
