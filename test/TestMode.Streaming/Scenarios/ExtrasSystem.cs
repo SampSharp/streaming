@@ -15,9 +15,24 @@ public class ExtrasSystem : ISystem
     {
         pickups.CreatePickup(1274, PickupType.ShowTillPickedUp, Origin);
         labels.CreateTextLabel("Dynamic pickup", Color.White, Origin + new Vector3(0, 0, 1), 30);
-        checkpoints.CreateCheckpoint(Origin + new Vector3(0, -15, -1), 3);
-        checkpoints.CreateRaceCheckpoint(CheckpointType.Normal, Origin + new Vector3(0, 40, -1),
-            Origin + new Vector3(0, 60, -1), 3, streamDistance: 30);
+        // A player sees one of each at a time: the nearest one in range.
+        Vector3[] stops = [new(0, -15, -1), new(35, -60, -1), new(75, -60, -1), new(115, -60, -1)];
+        for (var i = 0; i < stops.Length; i++)
+        {
+            var position = Origin + stops[i];
+            checkpoints.CreateCheckpoint(position, 3, streamDistance: 30);
+            labels.CreateTextLabel($"Dynamic checkpoint {i + 1}", Color.White, position + new Vector3(0, 0, 2), 50);
+        }
+
+        Vector3[] course = [new(0, 40, -1), new(0, 90, -1), new(55, 90, -1), new(55, 40, -1)];
+        for (var i = 0; i < course.Length; i++)
+        {
+            var position = Origin + course[i];
+            var type = i == course.Length - 1 ? CheckpointType.Finish : CheckpointType.Normal;
+            checkpoints.CreateRaceCheckpoint(type, position, Origin + course[(i + 1) % course.Length], 3, streamDistance: 30);
+            labels.CreateTextLabel($"Dynamic race checkpoint {i + 1}", Color.White, position + new Vector3(0, 0, 2), 50);
+        }
+
         icons.CreateMapIcon(Origin, default, Color.Red, MapIconType.Global);
     }
 
