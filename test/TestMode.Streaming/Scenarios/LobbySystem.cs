@@ -25,6 +25,46 @@ public class LobbySystem : ISystem
     [PlayerCommand("kill")]
     public void Kill(Player player) => player.Health = 0;
 
+    [PlayerCommand("jetpack")]
+    public void Jetpack(Player player) => player.SpecialAction = SpecialAction.UseJetpack;
+
+    private static bool _isLineBuilt;
+
+    // A line of 1000 meters, made on first use. It has priority, so only the stream distance of 600 cuts it off.
+    [PlayerCommand("line")]
+    public void Line(Player player, IStreamingService streaming, IDynamicObjectService objects,
+        IDynamicTextLabelService labels)
+    {
+        var start = Locations.Lobby + new System.Numerics.Vector3(-15, -500, 4);
+
+        if (!_isLineBuilt)
+        {
+            _isLineBuilt = true;
+            for (var meters = 0; meters <= 1000; meters += 5)
+            {
+                var position = start + new System.Numerics.Vector3(0, meters, 0);
+                objects.CreateObject(1271, position, System.Numerics.Vector3.Zero, drawDistance: 600).Priority = 1;
+
+                if (meters % 100 == 0)
+                {
+                    labels.CreateTextLabel($"{meters} m", Color.Yellow, position + new System.Numerics.Vector3(0, 0, 2), 100);
+                }
+            }
+        }
+
+        Teleport(player, streaming, start);
+    }
+
+    [PlayerCommand("max")]
+    public void Max(Player player, IStreamingService streaming, IDynamicObjectService objects, int count)
+    {
+        // The client can hold about 2000 objects of a player.
+        count = Math.Clamp(count, 0, 1900);
+        objects.SetMaxStreamed(player, count);
+        streaming.Update(player);
+        player.SendClientMessage($"At most {count} objects are streamed in for you.");
+    }
+
     [PlayerCommand("scenarios")]
     public void Scenarios(Player player)
     {
