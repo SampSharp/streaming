@@ -169,7 +169,7 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
         foreach (var (item, pickup) in StreamedItems)
         {
             var hidden = _hidden[item];
-            var restricted = !item.IsVisibleToEveryone || item.Interior != -1 || item.Filter is not null;
+            var restricted = item.IsRestricted;
 
             if (!restricted)
             {

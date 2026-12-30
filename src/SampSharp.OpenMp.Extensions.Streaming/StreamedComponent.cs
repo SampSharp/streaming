@@ -17,6 +17,11 @@ public abstract class StreamedComponent : Component
     private bool _isFilterPolled = true;
     private bool _visibleByDefault = true;
 
+    private IStreamArea? _area;
+
+    // The items which are limited to this item as their area.
+    private HashSet<StreamedComponent>? _limited;
+
     // The players for which the visibility differs from the default.
     private HashSet<Player>? _exceptions;
 
@@ -168,6 +173,39 @@ public abstract class StreamedComponent : Component
 
     // Whether the outcome of the filter can change without the layers being told.
     internal bool HasPolledFilter => _filter is not null && _isFilterPolled;
+
+    /// <summary>
+    /// Gets or sets the area outside which players don't get the item, or <see langword="null" />. Only the shape of the
+    /// area counts, at the position of the player; its virtual world, interior and visibility do not. Nobody gets the item
+    /// once a <see cref="Component" /> which is its area is destroyed.
+    /// </summary>
+    public IStreamArea? Area
+    {
+        get => _area;
+        set
+        {
+            if (ReferenceEquals(_area, value))
+            {
+                return;
+            }
+
+            (_area as StreamedComponent)?._limited?.Remove(this);
+            _area = value;
+
+            if (value is StreamedComponent area)
+            {
+                (area._limited ??= []).Add(this);
+            }
+
+            MarkUrgent();
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether some players in range may be left out, because of the visibility, interiors,
+    /// <see cref="Filter" /> or <see cref="Area" />.
+    /// </summary>
+    public bool IsRestricted => !IsVisibleToEveryone || _interior != -1 || _filter is not null || _area is not null;
 
     /// <summary>
     /// Gets a value indicating whether every player, also one which connects later, may see the item.
@@ -354,7 +392,13 @@ public abstract class StreamedComponent : Component
                IsVisibleTo(player) &&
                (VirtualWorld == -1 || VirtualWorld == observer.VirtualWorld) &&
                (Interior == -1 || Interior == observer.Interior) &&
+               (_area is null || IsInArea(observer.Position)) &&
                (Filter is null || Filter(player));
+    }
+
+    private bool IsInArea(Vector3 position)
+    {
+        return _area is not Component { IsComponentAlive: false } && _area!.Contains(position);
     }
 
     /// <summary>
@@ -395,6 +439,15 @@ public abstract class StreamedComponent : Component
     protected void InvalidateBounds()
     {
         Index?.UpdateBounds(this);
+
+        // Who is in the area has changed for the items which are limited to it.
+        if (_limited is not null)
+        {
+            foreach (var item in _limited)
+            {
+                item.MarkChanged();
+            }
+        }
     }
 
     /// <summary>
@@ -417,6 +470,16 @@ public abstract class StreamedComponent : Component
     /// <inheritdoc />
     protected override void OnDestroyComponent()
     {
+        (_area as StreamedComponent)?._limited?.Remove(this);
+
+        if (_limited is not null)
+        {
+            foreach (var item in _limited)
+            {
+                item.MarkUrgent();
+            }
+        }
+
         Index?.RemoveItem(this);
     }
 

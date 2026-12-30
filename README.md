@@ -55,6 +55,16 @@ to a player who may not see it. open.mp still counts that actor as streamed in f
 of actors per player, and `Actor.IsStreamedIn` is true for it. The server also only shows an actor within its own
 stream radius, whatever the stream distance of the dynamic actor is.
 
+## Items in an area
+
+Set `Area` to only stream an item to players inside it, such as the furniture of a building which would otherwise be
+seen through its walls. Any dynamic area does, and one area can be used for many items.
+
+```cs
+var house = areas.CreateCuboid(new Vector3(0, 0, 0), new Vector3(20, 15, 6));
+objects.CreateObject(2180, new Vector3(5, 5, 1), Vector3.Zero).Area = house;
+```
+
 ## Limits
 
 - When the object or actor pool of the server is full, nothing more is streamed in until there is room.
