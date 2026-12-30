@@ -172,6 +172,25 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <inheritdoc />
+    public bool StartAddedItems()
+    {
+        return Index.TakeAdded();
+    }
+
+    /// <inheritdoc />
+    public void UpdateForAddedItems(Player player, in StreamObserver observer)
+    {
+        var point = GetQueryPoint(observer);
+        var first = new Vector2(point.X, point.Y);
+        var second = first + new Vector2(observer.LookAhead.X, observer.LookAhead.Y);
+
+        if (Index.IsNearAdded(first) || Index.IsNearAdded(second))
+        {
+            UpdatePlayer(player, observer);
+        }
+    }
+
+    /// <inheritdoc />
     public virtual void RemovePlayer(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);

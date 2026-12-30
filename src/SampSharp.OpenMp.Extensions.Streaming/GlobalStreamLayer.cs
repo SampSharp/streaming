@@ -17,6 +17,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     private readonly Dictionary<TItem, THandle> _streamed = [];
     private readonly IEventDispatcher _eventDispatcher;
     private readonly int _maxStreamInsPerUpdate;
+    private bool _isNearAdded;
 
     // Reused between updates.
     private readonly Dictionary<TItem, float> _best = [];
@@ -85,6 +86,37 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     {
         ArgumentNullException.ThrowIfNull(player);
         _observers[player] = observer;
+    }
+
+    /// <inheritdoc />
+    public bool StartAddedItems()
+    {
+        _isNearAdded = false;
+        return Index.TakeAdded();
+    }
+
+    /// <inheritdoc />
+    public void UpdateForAddedItems(Player player, in StreamObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        var first = new Vector2(observer.ViewPosition.X, observer.ViewPosition.Y);
+        var second = first + new Vector2(observer.LookAhead.X, observer.LookAhead.Y);
+
+        if (Index.IsNearAdded(first) || Index.IsNearAdded(second))
+        {
+            _observers[player] = observer;
+            _isNearAdded = true;
+        }
+    }
+
+    /// <inheritdoc />
+    public void FinishAddedItems()
+    {
+        if (_isNearAdded)
+        {
+            Update();
+        }
     }
 
     /// <inheritdoc />

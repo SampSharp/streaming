@@ -11,3 +11,4 @@ First version.
 - Attachments, movable areas, moving objects, and editing, selecting and shooting of dynamic objects.
 - Full pools are handled, creations per update are limited and fast players stream ahead.
 - Players which stand still are skipped while nothing changes near them.
+- New items are streamed in on the next server tick, without waiting for the update interval.

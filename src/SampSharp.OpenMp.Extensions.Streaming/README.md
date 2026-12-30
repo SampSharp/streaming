@@ -9,5 +9,8 @@ To stream another type of item, derive a component from `StreamedComponent`, der
 `PlayerStreamLayer<TItem, THandle>` (one instance per player) or `GlobalStreamLayer<TItem, THandle>` (one instance for
 all players) and register it with `services.AddStreamLayer<TLayer>()`.
 
+Players are updated once per `UpdateInterval`. A new item does not wait for that: the players near it are updated on the
+next server tick, after whatever you set up right after creating it.
+
 The base raises `OnDynamicStreamIn(StreamedComponent, Player)` and `OnDynamicStreamOut(StreamedComponent, Player)`, and
 `StreamedComponent` decides per player who sees an item (`ShowFor`, `HideFor`, `ShowForAll`, `HideForAll`).

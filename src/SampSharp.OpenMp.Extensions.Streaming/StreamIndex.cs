@@ -30,8 +30,14 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
     private const float CellSize = 200;
     private const int MaxMarkedCells = 256;
     private long[]? _cells;
-    private int _cellsPerAxis;
+    private readonly int _cellsPerAxis;
     private long _everywhere;
+
+    // The items which were added since the last call to TakeAdded, and where those of that call are.
+    private readonly HashSet<T> _added = [];
+    private long[]? _addedCells;
+    private long _addedEverywhere;
+    private long _addedGeneration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StreamIndex{T}" /> class.
@@ -42,6 +48,7 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
         ChangeMargin = options.StreamOutMargin;
+        _cellsPerAxis = Math.Max(1, (int)MathF.Ceiling(2 * options.WorldHalfSize / CellSize));
     }
 
     /// <summary>
@@ -74,6 +81,7 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
 
         _entries.Add(item, Insert(item));
         item.Index = this;
+        _added.Add(item);
     }
 
     /// <summary>
@@ -130,6 +138,32 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
         return _everywhere > version || (_cells is not null && _cells[(Cell(point.Y) * _cellsPerAxis) + Cell(point.X)] > version);
     }
 
+    // Remembers where the items are which were added since the last call. Their bounds are read now, as they can change
+    // right after adding.
+    internal bool TakeAdded()
+    {
+        if (_added.Count == 0)
+        {
+            return false;
+        }
+
+        _addedGeneration++;
+        foreach (var item in _added)
+        {
+            Stamp(_entries[item].Entry, ref _addedCells, ref _addedEverywhere, _addedGeneration);
+        }
+
+        _added.Clear();
+        return true;
+    }
+
+    // Whether the bounds of an item of the last TakeAdded reach a point.
+    internal bool IsNearAdded(Vector2 point)
+    {
+        return _addedEverywhere == _addedGeneration ||
+               (_addedCells is not null && _addedCells[(Cell(point.Y) * _cellsPerAxis) + Cell(point.X)] == _addedGeneration);
+    }
+
     void IStreamIndex.MarkChanged(StreamedComponent item)
     {
         Mark(_entries[(T)item].Entry);
@@ -167,6 +201,7 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
         if (_entries.Remove(typed, out var entry))
         {
             _attached.Remove(typed);
+            _added.Remove(typed);
             Remove(entry);
             item.Index = null;
             Removed?.Invoke(typed);
@@ -209,27 +244,28 @@ public sealed class StreamIndex<T> : IStreamIndex where T : StreamedComponent
     private void Mark(QuadtreeEntry<T> entry)
     {
         Version++;
+        Stamp(entry, ref _cells, ref _everywhere, Version);
+    }
 
+    // Writes a value to the cells which the bounds of an entry reach.
+    private void Stamp(QuadtreeEntry<T> entry, ref long[]? cells, ref long everywhere, long value)
+    {
         var reach = new Vector2(entry.Radius + ChangeMargin);
         var min = entry.Center - reach;
         var max = entry.Center + reach;
 
-        if (_cells is null)
-        {
-            _cellsPerAxis = Math.Max(1, (int)MathF.Ceiling(2 * _options.WorldHalfSize / CellSize));
-            _cells = new long[_cellsPerAxis * _cellsPerAxis];
-        }
+        cells ??= new long[_cellsPerAxis * _cellsPerAxis];
 
         int left = Cell(min.X), right = Cell(max.X), bottom = Cell(min.Y), top = Cell(max.Y);
         if ((right - left + 1) * (top - bottom + 1) > MaxMarkedCells)
         {
-            _everywhere = Version;
+            everywhere = value;
             return;
         }
 
         for (var y = bottom; y <= top; y++)
         {
-            _cells.AsSpan((y * _cellsPerAxis) + left, right - left + 1).Fill(Version);
+            cells.AsSpan((y * _cellsPerAxis) + left, right - left + 1).Fill(value);
         }
     }
 

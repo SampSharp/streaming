@@ -8,6 +8,7 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
     private readonly IStreamLayer[] _layers;
     private readonly StreamingOptions _options;
     private readonly TimeProvider _timeProvider;
+    private readonly List<IStreamLayer> _added = [];
     private long _cycleStart;
     private Player[]? _players;
     private int _next;
@@ -27,6 +28,8 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
         {
             StartCycle();
         }
+
+        StreamAddedItems();
 
         var progress = _options.UpdateInterval > TimeSpan.Zero
             ? _timeProvider.GetElapsedTime(_cycleStart) / _options.UpdateInterval
@@ -66,7 +69,7 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
             return;
         }
 
-        if (player.State == PlayerState.None || player.IsNpc)
+        if (!CanStreamTo(player))
         {
             Remove(player);
             return;
@@ -112,6 +115,48 @@ internal sealed class StreamingSystem : ITickingSystem, IStreamingService
     public void OnPlayerInteriorChange(Player player, uint newInterior, uint oldInterior)
     {
         Update(player);
+    }
+
+    // New items are streamed in right away, without waiting for the turn of each player.
+    private void StreamAddedItems()
+    {
+        _added.Clear();
+        foreach (var layer in _layers)
+        {
+            if (layer.StartAddedItems())
+            {
+                _added.Add(layer);
+            }
+        }
+
+        if (_added.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var player in _entityManager.GetComponents<Player>())
+        {
+            if (!player.IsComponentAlive || player.IsDestroying || !CanStreamTo(player))
+            {
+                continue;
+            }
+
+            var observer = StreamObserver.FromPlayer(player, _options.LookAhead);
+            foreach (var layer in _added)
+            {
+                layer.UpdateForAddedItems(player, observer);
+            }
+        }
+
+        foreach (var layer in _added)
+        {
+            layer.FinishAddedItems();
+        }
+    }
+
+    private static bool CanStreamTo(Player player)
+    {
+        return player.State != PlayerState.None && !player.IsNpc;
     }
 
     private void Remove(Player player)

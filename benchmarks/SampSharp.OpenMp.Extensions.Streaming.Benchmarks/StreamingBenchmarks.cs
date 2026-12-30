@@ -16,6 +16,7 @@ BenchmarkSwitcher.FromAssembly(typeof(StreamingBenchmarks).Assembly).Run(args);
 public class StreamingBenchmarks
 {
     private Item[] _changed = null!;
+    private IEntityManager _entities = null!;
     private Item _moving = null!;
     private PlayerLayer _playerLayer = null!;
     private GlobalLayer _globalLayer = null!;
@@ -31,7 +32,7 @@ public class StreamingBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        var entities = TestWorld.CreateEntityManager();
+        var entities = _entities = TestWorld.CreateEntityManager();
         var random = new Random(1);
         Vector3 Point() => new((random.NextSingle() * 3000) - 1500, (random.NextSingle() * 3000) - 1500, 0);
 
@@ -87,6 +88,23 @@ public class StreamingBenchmarks
     {
         _moving.Position = _moving.Position with { X = -_moving.Position.X };
         PlayerRefreshIdle();
+    }
+
+    // One item is added near the centre, so the players around it are updated right away. It is destroyed again.
+    [Benchmark]
+    public void PlayerAddedItem()
+    {
+        var item = new Item(Vector3.Zero, 200);
+        _entities.AddComponent(EntityId.NewEntityId(), item);
+        _playerLayer.Items.Add(item);
+
+        _playerLayer.StartAddedItems();
+        for (var i = 0; i < _players.Length; i++)
+        {
+            _playerLayer.UpdateForAddedItems(_players[i], _observers[i]);
+        }
+
+        _entities.Destroy(item.Entity);
     }
 
     [Benchmark]
