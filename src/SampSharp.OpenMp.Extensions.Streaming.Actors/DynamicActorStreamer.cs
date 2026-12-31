@@ -43,15 +43,9 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
     public DynamicActor CreateActor(int skin, Vector3 position, float angle, float? streamDistance = null, int virtualWorld = 0,
         int interior = -1, EntityId parent = default)
     {
-        var component = new DynamicActor(skin, position, angle, streamDistance ?? _options.DefaultStreamDistance)
-        {
-            VirtualWorld = virtualWorld,
-            Interior = interior
-        };
+        var component = new DynamicActor(skin, position, angle, streamDistance ?? _options.DefaultStreamDistance);
 
-        _entityManager.AddComponent(EntityId.NewEntityId(), parent, component);
-        Index.Add(component);
-        return component;
+        return AddItem(_entityManager, component, virtualWorld, interior, parent);
     }
 
     public Actor? GetActor(DynamicActor dynamicActor)
@@ -62,7 +56,7 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
     public DynamicActor? GetDynamicActor(Actor actor)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        return FindItem(x => ReferenceEquals(x, actor));
+        return FindByHandle(actor);
     }
 
     // Called when open.mp is about to show an actor to a player.
@@ -110,7 +104,7 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
 
     public void OnNativeStreamIn(Actor actor, Player player)
     {
-        if (FindItem(x => ReferenceEquals(x, actor)) is { } item && !IsHidden(item, player))
+        if (FindByHandle(actor) is { } item && !IsHidden(item, player))
         {
             if (!_viewers.TryGetValue(item, out var viewers))
             {
@@ -124,7 +118,7 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
 
     public void OnNativeStreamOut(Actor actor, Player player)
     {
-        if (FindItem(x => ReferenceEquals(x, actor)) is not { } item)
+        if (FindByHandle(actor) is not { } item)
         {
             return;
         }
@@ -153,7 +147,7 @@ internal sealed class DynamicActorStreamer : GlobalStreamLayer<DynamicActor, Act
     public void OnDamage(Player player, Actor actor, float amount, uint weapon, BodyPart part)
     {
         // open.mp accepts damage from any player for which it has the actor streamed in.
-        if (FindItem(x => ReferenceEquals(x, actor)) is { } item && !IsHidden(item, player))
+        if (FindByHandle(actor) is { } item && !IsHidden(item, player))
         {
             _eventDispatcher.Invoke("OnPlayerGiveDamageDynamicActor", player.Entity, item.Entity, amount, weapon, part);
         }

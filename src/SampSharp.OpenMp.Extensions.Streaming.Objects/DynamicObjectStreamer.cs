@@ -38,15 +38,9 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
         int virtualWorld = -1, int interior = -1, float drawDistance = 0, EntityId parent = default)
     {
         var component = new DynamicObject(_timeProvider, modelId, position, rotation,
-            streamDistance ?? _options.DefaultStreamDistance, drawDistance)
-        {
-            VirtualWorld = virtualWorld,
-            Interior = interior
-        };
+            streamDistance ?? _options.DefaultStreamDistance, drawDistance);
 
-        _entityManager.AddComponent(EntityId.NewEntityId(), parent, component);
-        Index.Add(component);
-        return component;
+        return AddItem(_entityManager, component, virtualWorld, interior, parent);
     }
 
     public IReadOnlyCollection<DynamicObject> GetStreamedObjects(Player player)
@@ -63,7 +57,7 @@ internal sealed class DynamicObjectStreamer : PlayerStreamLayer<DynamicObject, P
     {
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(playerObject);
-        return FindItem(player, x => ReferenceEquals(x, playerObject));
+        return FindByHandle(player, playerObject);
     }
 
     public bool Edit(Player player, DynamicObject dynamicObject)

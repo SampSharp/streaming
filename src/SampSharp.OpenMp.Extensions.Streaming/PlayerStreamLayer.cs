@@ -8,18 +8,15 @@ namespace SampSharp.Entities.SAMP.Streaming;
 /// </summary>
 /// <typeparam name="TItem">The type of the streamed items.</typeparam>
 /// <typeparam name="THandle">The type which represents an item which is streamed in for a player.</typeparam>
-public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
+public abstract class PlayerStreamLayer<TItem, THandle> : StreamLayer<TItem>, IStreamLayer
     where TItem : StreamedComponent
     where THandle : class
 {
     private readonly Dictionary<Player, Dictionary<TItem, THandle>> _players = [];
     private readonly HashSet<Player> _updating = [];
-    private readonly IEventDispatcher _eventDispatcher;
     private readonly Dictionary<Player, int> _maxStreamed = [];
     private readonly Dictionary<Player, TItem> _pinned = [];
-    private readonly int _maxStreamInsPerUpdate;
     private readonly Dictionary<Player, Settled> _settled = [];
-    private readonly int _maxSkippedUpdates;
 
     // Reused between updates. An event handler can update another player, so there may be more than one.
     private readonly Stack<Buffers> _buffers = [];
@@ -30,29 +27,10 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// <param name="options">The streaming options.</param>
     /// <param name="eventDispatcher">The dispatcher of the stream events.</param>
     protected PlayerStreamLayer(StreamingOptions options, IEventDispatcher eventDispatcher)
+        : base(options, eventDispatcher)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(eventDispatcher);
-
-        _eventDispatcher = eventDispatcher;
-
-        StreamOutMargin = options.StreamOutMargin;
-        _maxStreamInsPerUpdate = Math.Max(1, options.MaxStreamInsPerUpdate);
-        _maxSkippedUpdates = options.MaxSkippedUpdates;
-        Index = new StreamIndex<TItem>(options);
         Index.Removed += OnItemRemoved;
-        Index.Changed += OnItemChanged;
     }
-
-    /// <summary>
-    /// Gets the items of this layer.
-    /// </summary>
-    protected StreamIndex<TItem> Index { get; }
-
-    /// <summary>
-    /// Gets the distance by which the range of an item which is streamed in is extended.
-    /// </summary>
-    protected virtual float StreamOutMargin { get; }
 
     /// <summary>
     /// Gets or sets how far beyond its bounds a change of an item causes a player to be updated. Set this before adding
@@ -68,16 +46,6 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// Gets how far a player may move without being updated while nothing else changes.
     /// </summary>
     protected virtual float IdleTolerance => 0.5f;
-
-    /// <summary>
-    /// Gets the maximum number of items which are streamed in for a player.
-    /// </summary>
-    protected virtual int MaxStreamed => int.MaxValue;
-
-    /// <summary>
-    /// Gets the maximum number of items which are created in one update of a player.
-    /// </summary>
-    protected virtual int MaxStreamInsPerUpdate => _maxStreamInsPerUpdate;
 
     /// <summary>
     /// Gets the maximum number of items which are streamed in for a player.
@@ -140,7 +108,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
             StreamInPending(player, streamed, buffers);
 
             // The next updates have nothing to do if everything selected is there, and no filter can change its mind.
-            if (_maxSkippedUpdates > 0 && !buffers.HasFilter && IsTracked(player, streamed) &&
+            if (MaxSkippedUpdates > 0 && !buffers.HasFilter && IsTracked(player, streamed) &&
                 AllStreamedIn(streamed, buffers.Candidates))
             {
                 _settled[player] = new Settled(observer, version, limit, 0);
@@ -159,7 +127,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     {
         ArgumentNullException.ThrowIfNull(player);
 
-        if (_settled.TryGetValue(player, out var settled) && settled.Skipped < _maxSkippedUpdates &&
+        if (_settled.TryGetValue(player, out var settled) && settled.Skipped < MaxSkippedUpdates &&
             IsUnchanged(player, settled, observer))
         {
             _settled[player] = settled with { Skipped = settled.Skipped + 1 };
@@ -178,9 +146,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// <inheritdoc />
     public void UpdateImmediately(Player player, in StreamObserver observer)
     {
-        var point = GetQueryPoint(observer);
-        var first = new Vector2(point.X, point.Y);
-        var second = first + new Vector2(observer.LookAhead.X, observer.LookAhead.Y);
+        var (first, second) = GetSegment(GetQueryPoint(observer), observer);
 
         if (Index.IsNearUrgent(first) || Index.IsNearUrgent(second))
         {
@@ -209,17 +175,13 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <inheritdoc />
-    public void ForgetPlayer(Player player)
+    public override void ForgetPlayer(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
 
         _maxStreamed.Remove(player);
         _pinned.Remove(player);
-
-        foreach (var item in Index.Items)
-        {
-            item.Forget(player);
-        }
+        base.ForgetPlayer(player);
     }
 
     /// <inheritdoc />
@@ -365,6 +327,14 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <summary>
+    /// Finds the item which is streamed in for a player as the specified handle.
+    /// </summary>
+    protected TItem? FindByHandle(Player player, THandle handle)
+    {
+        return FindItem(player, x => ReferenceEquals(x, handle));
+    }
+
+    /// <summary>
     /// Determines whether an item may be streamed in for a player, apart from distance and limits.
     /// </summary>
     protected bool IsAvailable(Player player, TItem item, in StreamObserver observer)
@@ -406,7 +376,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected virtual void OnStreamedIn(Player player, TItem item)
     {
-        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamIn, item, player);
+        StreamEvents.Raise(EventDispatcher, StreamEvents.StreamIn, item, player);
     }
 
     /// <summary>
@@ -415,14 +385,7 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected virtual void OnStreamedOut(Player player, TItem item)
     {
-        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamOut, item, player);
-    }
-
-    /// <summary>
-    /// Called after a property of an item changed.
-    /// </summary>
-    protected virtual void OnItemChanged(TItem item, StreamedProperty property)
-    {
+        StreamEvents.Raise(EventDispatcher, StreamEvents.StreamOut, item, player);
     }
 
     /// <summary>
@@ -452,17 +415,13 @@ public abstract class PlayerStreamLayer<TItem, THandle> : IStreamLayer
             return false;
         }
 
-        var point = GetQueryPoint(last);
-        var first = new Vector2(point.X, point.Y);
-        var second = first + new Vector2(last.LookAhead.X, last.LookAhead.Y);
+        var (first, second) = GetSegment(GetQueryPoint(last), last);
         return !Index.HasChangedSince(settled.Version, first) && !Index.HasChangedSince(settled.Version, second);
     }
 
     private void Select(Player player, in StreamObserver observer, Dictionary<TItem, THandle> streamed, Buffers buffers)
     {
-        var point = GetQueryPoint(observer);
-        var first = new Vector2(point.X, point.Y);
-        var second = first + new Vector2(observer.LookAhead.X, observer.LookAhead.Y);
+        var (first, second) = GetSegment(GetQueryPoint(observer), observer);
 
         var candidates = buffers.Candidates;
         var remaining = GetMaxStreamed(player);

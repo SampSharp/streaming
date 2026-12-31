@@ -32,35 +32,35 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
 
     public DynamicCircle CreateCircle(Vector2 center, float radius, int virtualWorld = -1, int interior = -1, EntityId parent = default)
     {
-        return Add(new DynamicCircle(center, radius), virtualWorld, interior, parent);
+        return AddItem(_entityManager, new DynamicCircle(center, radius), virtualWorld, interior, parent);
     }
 
     public DynamicSphere CreateSphere(Vector3 center, float radius, int virtualWorld = -1, int interior = -1, EntityId parent = default)
     {
-        return Add(new DynamicSphere(center, radius), virtualWorld, interior, parent);
+        return AddItem(_entityManager, new DynamicSphere(center, radius), virtualWorld, interior, parent);
     }
 
     public DynamicCylinder CreateCylinder(Vector2 center, float radius, float minZ, float maxZ, int virtualWorld = -1,
         int interior = -1, EntityId parent = default)
     {
-        return Add(new DynamicCylinder(center, radius, minZ, maxZ), virtualWorld, interior, parent);
+        return AddItem(_entityManager, new DynamicCylinder(center, radius, minZ, maxZ), virtualWorld, interior, parent);
     }
 
     public DynamicRectangle CreateRectangle(Vector2 min, Vector2 max, int virtualWorld = -1, int interior = -1, EntityId parent = default)
     {
-        return Add(new DynamicRectangle(min, max), virtualWorld, interior, parent);
+        return AddItem(_entityManager, new DynamicRectangle(min, max), virtualWorld, interior, parent);
     }
 
     public DynamicCuboid CreateCuboid(Vector3 min, Vector3 max, int virtualWorld = -1, int interior = -1, EntityId parent = default)
     {
-        return Add(new DynamicCuboid(min, max), virtualWorld, interior, parent);
+        return AddItem(_entityManager, new DynamicCuboid(min, max), virtualWorld, interior, parent);
     }
 
     public DynamicPolygon CreatePolygon(IEnumerable<Vector2> points, float minZ = float.NegativeInfinity,
         float maxZ = float.PositiveInfinity, int virtualWorld = -1, int interior = -1, EntityId parent = default)
     {
         ArgumentNullException.ThrowIfNull(points);
-        return Add(new DynamicPolygon(points.ToArray(), minZ, maxZ), virtualWorld, interior, parent);
+        return AddItem(_entityManager, new DynamicPolygon(points.ToArray(), minZ, maxZ), virtualWorld, interior, parent);
     }
 
     public override void UpdatePlayer(Player player, in StreamObserver observer)
@@ -164,15 +164,6 @@ internal sealed class DynamicAreaStreamer : PlayerStreamLayer<DynamicArea, Dynam
         nearby.Center = new Vector2(point.X, point.Y);
         nearby.Areas.Clear();
         Index.Query(point, NearbyMargin, nearby.Areas);
-    }
-
-    private T Add<T>(T area, int virtualWorld, int interior, EntityId parent) where T : DynamicArea
-    {
-        area.VirtualWorld = virtualWorld;
-        area.Interior = interior;
-        _entityManager.AddComponent(EntityId.NewEntityId(), parent, area);
-        Index.Add(area);
-        return area;
     }
 
     private sealed class Nearby

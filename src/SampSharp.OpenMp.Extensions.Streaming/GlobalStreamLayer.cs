@@ -10,7 +10,7 @@ namespace SampSharp.Entities.SAMP.Streaming;
 /// </summary>
 /// <typeparam name="TItem">The type of the streamed items.</typeparam>
 /// <typeparam name="THandle">The type which represents an item which is streamed in.</typeparam>
-public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
+public abstract class GlobalStreamLayer<TItem, THandle> : StreamLayer<TItem>, IStreamLayer
     where TItem : StreamedComponent
     where THandle : class
 {
@@ -19,10 +19,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
 
     private readonly Dictionary<Player, StreamObserver> _observers = [];
     private readonly Dictionary<Player, Nearby> _nearby = [];
-    private readonly int _maxSkippedUpdates;
     private readonly Dictionary<TItem, THandle> _streamed = [];
-    private readonly IEventDispatcher _eventDispatcher;
-    private readonly int _maxStreamInsPerUpdate;
     private bool _isNearUrgent;
 
     // Reused between updates.
@@ -38,39 +35,10 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     /// <param name="options">The streaming options.</param>
     /// <param name="eventDispatcher">The dispatcher of the stream events.</param>
     protected GlobalStreamLayer(StreamingOptions options, IEventDispatcher eventDispatcher)
+        : base(options, eventDispatcher)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(eventDispatcher);
-
-        _eventDispatcher = eventDispatcher;
-
-        StreamOutMargin = options.StreamOutMargin;
-        _maxStreamInsPerUpdate = Math.Max(1, options.MaxStreamInsPerUpdate);
-        _maxSkippedUpdates = options.MaxSkippedUpdates;
-        Index = new StreamIndex<TItem>(options);
         Index.Removed += OnItemRemoved;
-        Index.Changed += OnItemChanged;
     }
-
-    /// <summary>
-    /// Gets the items of this layer.
-    /// </summary>
-    protected StreamIndex<TItem> Index { get; }
-
-    /// <summary>
-    /// Gets the distance by which the range of an item which is streamed in is extended.
-    /// </summary>
-    protected float StreamOutMargin { get; }
-
-    /// <summary>
-    /// Gets the maximum number of items which are streamed in.
-    /// </summary>
-    protected virtual int MaxStreamed => int.MaxValue;
-
-    /// <summary>
-    /// Gets the maximum number of items which are created in one update.
-    /// </summary>
-    protected virtual int MaxStreamInsPerUpdate => _maxStreamInsPerUpdate;
 
     /// <summary>
     /// Gets the number of items which can still be created, such as the free room in a pool of the server. Nothing is
@@ -107,7 +75,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     {
         ArgumentNullException.ThrowIfNull(player);
 
-        if (_nearby.TryGetValue(player, out var nearby) && nearby.Skipped < _maxSkippedUpdates && !nearby.HasFilter &&
+        if (_nearby.TryGetValue(player, out var nearby) && nearby.Skipped < MaxSkippedUpdates && !nearby.HasFilter &&
             observer.IsCloseTo(nearby.Observer, IdleTolerance) && !HasChanged(nearby))
         {
             nearby.Skipped++;
@@ -129,8 +97,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     {
         ArgumentNullException.ThrowIfNull(player);
 
-        var first = new Vector2(observer.ViewPosition.X, observer.ViewPosition.Y);
-        var second = first + new Vector2(observer.LookAhead.X, observer.LookAhead.Y);
+        var (first, second) = GetSegment(observer.ViewPosition, observer);
 
         if (Index.IsNearUrgent(first) || Index.IsNearUrgent(second))
         {
@@ -154,17 +121,6 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
         ArgumentNullException.ThrowIfNull(player);
         _observers.Remove(player);
         _nearby.Remove(player);
-    }
-
-    /// <inheritdoc />
-    public virtual void ForgetPlayer(Player player)
-    {
-        ArgumentNullException.ThrowIfNull(player);
-
-        foreach (var item in Index.Items)
-        {
-            item.Forget(player);
-        }
     }
 
     /// <inheritdoc />
@@ -295,6 +251,14 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     }
 
     /// <summary>
+    /// Finds the item which is streamed in as the specified handle.
+    /// </summary>
+    protected TItem? FindByHandle(THandle handle)
+    {
+        return FindItem(x => ReferenceEquals(x, handle));
+    }
+
+    /// <summary>
     /// Creates an item. Returns <see langword="null" /> if it could not be created.
     /// </summary>
     protected abstract THandle? StreamIn(TItem item);
@@ -317,7 +281,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected void RaiseStreamIn(TItem item, Player player)
     {
-        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamIn, item, player);
+        StreamEvents.Raise(EventDispatcher, StreamEvents.StreamIn, item, player);
     }
 
     /// <summary>
@@ -325,14 +289,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
     /// </summary>
     protected void RaiseStreamOut(TItem item, Player player)
     {
-        StreamEvents.Raise(_eventDispatcher, StreamEvents.StreamOut, item, player);
-    }
-
-    /// <summary>
-    /// Called after a property of an item changed.
-    /// </summary>
-    protected virtual void OnItemChanged(TItem item, StreamedProperty property)
-    {
+        StreamEvents.Raise(EventDispatcher, StreamEvents.StreamOut, item, player);
     }
 
     private void Collect(Player player, in StreamObserver observer, Nearby nearby)
@@ -360,9 +317,7 @@ public abstract class GlobalStreamLayer<TItem, THandle> : IStreamLayer
 
     private bool HasChanged(Nearby nearby)
     {
-        var view = nearby.Observer.ViewPosition;
-        var first = new Vector2(view.X, view.Y);
-        var second = first + new Vector2(nearby.Observer.LookAhead.X, nearby.Observer.LookAhead.Y);
+        var (first, second) = GetSegment(nearby.Observer.ViewPosition, nearby.Observer);
         return Index.HasChangedSince(nearby.Version, first) || Index.HasChangedSince(nearby.Version, second);
     }
 

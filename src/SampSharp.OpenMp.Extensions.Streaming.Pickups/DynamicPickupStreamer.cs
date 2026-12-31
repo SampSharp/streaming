@@ -40,15 +40,9 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
     public DynamicPickup CreatePickup(int model, PickupType type, Vector3 position, float? streamDistance = null,
         int virtualWorld = -1, int interior = -1, EntityId parent = default)
     {
-        var component = new DynamicPickup(model, type, position, streamDistance ?? _options.DefaultStreamDistance)
-        {
-            VirtualWorld = virtualWorld,
-            Interior = interior
-        };
+        var component = new DynamicPickup(model, type, position, streamDistance ?? _options.DefaultStreamDistance);
 
-        _entityManager.AddComponent(EntityId.NewEntityId(), parent, component);
-        Index.Add(component);
-        return component;
+        return AddItem(_entityManager, component, virtualWorld, interior, parent);
     }
 
     public Pickup? GetPickup(DynamicPickup dynamicPickup)
@@ -104,7 +98,7 @@ internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, P
 
     public void OnPickUp(Player player, Pickup pickup)
     {
-        if (FindItem(x => ReferenceEquals(x, pickup)) is { } item)
+        if (FindByHandle(pickup) is { } item)
         {
             _eventDispatcher.Invoke("OnPlayerPickUpDynamicPickup", player.Entity, item.Entity);
         }

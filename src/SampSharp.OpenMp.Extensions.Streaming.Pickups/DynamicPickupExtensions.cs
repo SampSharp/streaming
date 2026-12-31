@@ -22,13 +22,13 @@ public static class DynamicPickupExtensions
             }
 
             services.TryAddSingleton<IPickupCapacity, PickupCapacity>();
-            services.AddStreamLayer<DynamicPickupStreamer>();
-            services.TryAddSingleton<IDynamicPickupService>(x => x.GetRequiredService<DynamicPickupStreamer>());
+            services.AddStreamLayer<DynamicPickupStreamer, IDynamicPickupService>();
 
             if (services.All(x => x.ServiceType != typeof(DynamicPickupSystem)))
             {
                 services.AddSystem<DynamicPickupSystem>();
             }
+
             return services;
         }
     }
