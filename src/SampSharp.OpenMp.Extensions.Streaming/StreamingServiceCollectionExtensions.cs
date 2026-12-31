@@ -50,5 +50,20 @@ public static class StreamingServiceCollectionExtensions
 
             return services;
         }
+
+        /// <summary>
+        /// Adds a layer to the streaming system, which is also the implementation of a service. It is safe to call this
+        /// more than once.
+        /// </summary>
+        /// <typeparam name="TLayer">The type of the layer.</typeparam>
+        /// <typeparam name="TService">The type of the service.</typeparam>
+        public IServiceCollection AddStreamLayer<TLayer, TService>()
+            where TLayer : class, TService, IStreamLayer
+            where TService : class
+        {
+            services.AddStreamLayer<TLayer>();
+            services.TryAddSingleton<TService>(x => x.GetRequiredService<TLayer>());
+            return services;
+        }
     }
 }

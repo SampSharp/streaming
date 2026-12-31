@@ -24,15 +24,9 @@ internal sealed class DynamicMapIconStreamer : PlayerStreamLayer<DynamicMapIcon,
         MapIconType style = MapIconType.Local, float? streamDistance = null, int virtualWorld = -1, int interior = -1,
         EntityId parent = default)
     {
-        var component = new DynamicMapIcon(position, icon, color, style, streamDistance ?? _options.DefaultStreamDistance)
-        {
-            VirtualWorld = virtualWorld,
-            Interior = interior
-        };
+        var component = new DynamicMapIcon(position, icon, color, style, streamDistance ?? _options.DefaultStreamDistance);
 
-        _entityManager.AddComponent(EntityId.NewEntityId(), parent, component);
-        Index.Add(component);
-        return component;
+        return AddItem(_entityManager, component, virtualWorld, interior, parent);
     }
 
     public override void RemovePlayer(Player player)

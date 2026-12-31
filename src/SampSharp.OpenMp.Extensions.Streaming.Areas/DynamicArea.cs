@@ -10,7 +10,14 @@ public abstract class DynamicArea : StreamedComponent, IStreamArea
     private readonly float _radius;
 
     // Where the shape was created. Its coordinates are relative to this.
-    private protected Vector3 Origin { get; }
+    protected Vector3 Origin { get; }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicArea" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicArea() : this(default, 0f)
+    {
+    }
 
     private protected DynamicArea(Vector3 center, float radius) : base(center, radius)
     {
@@ -22,7 +29,7 @@ public abstract class DynamicArea : StreamedComponent, IStreamArea
     /// Gets how far the area has moved since it was created. Set <see cref="StreamedComponent.Position" /> or attach the
     /// area to move it; a height range moves along.
     /// </summary>
-    public Vector3 Offset => Position - Origin;
+    public virtual Vector3 Offset => Position - Origin;
 
     /// <inheritdoc />
     protected override float BoundsRadius => _radius;
@@ -30,12 +37,12 @@ public abstract class DynamicArea : StreamedComponent, IStreamArea
     /// <summary>
     /// Determines whether a point is inside the area.
     /// </summary>
-    public bool Contains(Vector3 point)
+    public virtual bool Contains(Vector3 point)
     {
         return ContainsAtOrigin(point - Offset);
     }
 
-    private protected abstract bool ContainsAtOrigin(Vector3 point);
+    protected abstract bool ContainsAtOrigin(Vector3 point);
 
     private protected static void ValidateRange(float min, float max)
     {

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace SampSharp.Entities.SAMP.Streaming;
 
@@ -15,7 +14,7 @@ public static class DynamicAreaExtensions
         /// </summary>
         public IServiceCollection AddDynamicAreas()
         {
-            services.AddStreamLayer<DynamicAreaStreamer>();
+            services.AddStreamLayer<DynamicAreaStreamer, IDynamicAreaService>();
 
             // Adding a system twice would invoke its events twice.
             if (services.All(x => x.ServiceType != typeof(DynamicAreaSystem)))
@@ -23,7 +22,6 @@ public static class DynamicAreaExtensions
                 services.AddSystem<DynamicAreaSystem>();
             }
 
-            services.TryAddSingleton<IDynamicAreaService>(x => x.GetRequiredService<DynamicAreaStreamer>());
             return services;
         }
     }

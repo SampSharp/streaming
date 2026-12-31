@@ -12,6 +12,13 @@ public class DynamicTextLabel : StreamedComponent
     private float _drawDistance;
     private bool _testLos;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicTextLabel" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicTextLabel() : this("", default, default, 0, 0, false)
+    {
+    }
+
     internal DynamicTextLabel(string text, Color color, Vector3 position, float drawDistance, float streamDistance, bool testLos)
         : base(position, streamDistance)
     {
@@ -26,7 +33,7 @@ public class DynamicTextLabel : StreamedComponent
     protected override bool FollowsNatively => AttachedTo is Player or Vehicle;
 
     /// <summary>Gets or sets the text.</summary>
-    public string Text
+    public virtual string Text
     {
         get => _text;
         set
@@ -38,7 +45,7 @@ public class DynamicTextLabel : StreamedComponent
     }
 
     /// <summary>Gets or sets the color of the text.</summary>
-    public Color Color
+    public virtual Color Color
     {
         get => _color;
         set
@@ -49,7 +56,7 @@ public class DynamicTextLabel : StreamedComponent
     }
 
     /// <summary>Gets or sets the distance from which the client draws the label.</summary>
-    public float DrawDistance
+    public virtual float DrawDistance
     {
         get => _drawDistance;
         set
@@ -60,7 +67,7 @@ public class DynamicTextLabel : StreamedComponent
     }
 
     /// <summary>Gets or sets whether the label is hidden behind objects.</summary>
-    public bool TestLos
+    public virtual bool TestLos
     {
         get => _testLos;
         set

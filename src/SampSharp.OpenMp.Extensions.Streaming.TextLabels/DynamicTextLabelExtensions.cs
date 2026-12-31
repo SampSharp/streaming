@@ -22,8 +22,7 @@ public static class DynamicTextLabelExtensions
             }
 
             services.TryAddSingleton<ITextLabelCapacity, TextLabelCapacity>();
-            services.AddStreamLayer<DynamicTextLabelStreamer>();
-            services.TryAddSingleton<IDynamicTextLabelService>(x => x.GetRequiredService<DynamicTextLabelStreamer>());
+            services.AddStreamLayer<DynamicTextLabelStreamer, IDynamicTextLabelService>();
             return services;
         }
     }

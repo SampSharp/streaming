@@ -25,15 +25,9 @@ internal sealed class DynamicTextLabelStreamer : PlayerStreamLayer<DynamicTextLa
     public DynamicTextLabel CreateTextLabel(string text, Color color, Vector3 position, float drawDistance,
         float? streamDistance = null, bool testLos = true, int virtualWorld = -1, int interior = -1, EntityId parent = default)
     {
-        var component = new DynamicTextLabel(text, color, position, drawDistance, streamDistance ?? drawDistance, testLos)
-        {
-            VirtualWorld = virtualWorld,
-            Interior = interior
-        };
+        var component = new DynamicTextLabel(text, color, position, drawDistance, streamDistance ?? drawDistance, testLos);
 
-        _entityManager.AddComponent(EntityId.NewEntityId(), parent, component);
-        Index.Add(component);
-        return component;
+        return AddItem(_entityManager, component, virtualWorld, interior, parent);
     }
 
     public PlayerTextLabel? GetPlayerTextLabel(Player player, DynamicTextLabel textLabel)

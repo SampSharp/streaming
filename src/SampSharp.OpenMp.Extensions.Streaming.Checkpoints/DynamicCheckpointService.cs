@@ -9,30 +9,18 @@ internal sealed class DynamicCheckpointService(IEntityManager entityManager, Dyn
     public DynamicCheckpoint CreateCheckpoint(Vector3 position, float size, float? streamDistance = null, int virtualWorld = -1,
         int interior = -1, EntityId parent = default)
     {
-        var component = new DynamicCheckpoint(position, size, streamDistance ?? options.Value.DefaultStreamDistance)
-        {
-            VirtualWorld = virtualWorld,
-            Interior = interior
-        };
+        var component = new DynamicCheckpoint(position, size, streamDistance ?? options.Value.DefaultStreamDistance);
 
-        entityManager.AddComponent(EntityId.NewEntityId(), parent, component);
-        checkpoints.Add(component);
-        return component;
+        return checkpoints.Add(entityManager, component, virtualWorld, interior, parent);
     }
 
     public DynamicRaceCheckpoint CreateRaceCheckpoint(CheckpointType type, Vector3 position, Vector3 nextPosition, float size,
         float? streamDistance = null, int virtualWorld = -1, int interior = -1, EntityId parent = default)
     {
         var component = new DynamicRaceCheckpoint(type, position, nextPosition, size,
-            streamDistance ?? options.Value.DefaultStreamDistance)
-        {
-            VirtualWorld = virtualWorld,
-            Interior = interior
-        };
+            streamDistance ?? options.Value.DefaultStreamDistance);
 
-        entityManager.AddComponent(EntityId.NewEntityId(), parent, component);
-        raceCheckpoints.Add(component);
-        return component;
+        return raceCheckpoints.Add(entityManager, component, virtualWorld, interior, parent);
     }
 
     public DynamicCheckpoint? GetCheckpoint(Player player)

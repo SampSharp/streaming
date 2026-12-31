@@ -8,8 +8,8 @@
 
 ## Structure
 
-- `src/SampSharp.OpenMp.Extensions.Streaming`: spatial index, `StreamedComponent`, `PlayerStreamLayer`,
-  `GlobalStreamLayer`, `StreamingSystem`.
+- `src/SampSharp.OpenMp.Extensions.Streaming`: spatial index, `StreamedComponent`, `StreamLayer`,
+  `PlayerStreamLayer`, `GlobalStreamLayer`, `StreamingSystem`.
 - `src/SampSharp.OpenMp.Extensions.Streaming.<Objects|Actors|Areas>`: one package per streamed type.
 - `test/<project>.Tests`: xUnit v3 and Shouldly, with the fakes in `test/Shared`.
 - `test/TestMode.Streaming`: scenarios to walk through with a client.
@@ -17,7 +17,8 @@
 ## Adding a streamed type
 
 - The item is a `StreamedComponent` which a service adds to a new entity, with an optional parent.
-- Its layer derives from `PlayerStreamLayer` or `GlobalStreamLayer` and is added with `AddStreamLayer<T>()`.
+- Its layer derives from `PlayerStreamLayer` or `GlobalStreamLayer`, creates items with `AddItem` and is added with
+  `AddStreamLayer<T>()`, or `AddStreamLayer<T, TService>()` when it is also the service.
 - Check the room in the pool of the server before creating anything (`GetFreeSlots` or `FreeSlots`): open.mp returns
   nothing when a pool is full, and SampSharp crashes on that.
 - Override `FollowsNatively` when the client moves the streamed instances of an attached item itself.

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace SampSharp.Entities.SAMP.Streaming;
 
@@ -21,8 +20,7 @@ public static class DynamicMapIconExtensions
                 services.Configure(configure);
             }
 
-            services.AddStreamLayer<DynamicMapIconStreamer>();
-            services.TryAddSingleton<IDynamicMapIconService>(x => x.GetRequiredService<DynamicMapIconStreamer>());
+            services.AddStreamLayer<DynamicMapIconStreamer, IDynamicMapIconService>();
             return services;
         }
     }

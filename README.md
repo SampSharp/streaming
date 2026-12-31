@@ -90,6 +90,18 @@ an offset in world axes. Changing the position detaches an item, and an item sta
 `OnPlayerEnterDynamicArea` and `OnPlayerLeaveDynamicArea` instead. Destroying an item or a player disconnecting raises
 neither.
 
+## Testing your game mode
+
+The services, such as `IDynamicObjectStreamer`, are interfaces, and the streamed components have virtual members, so
+a mocking library or a type of your own can stand in for them:
+
+```csharp
+var area = new Mock<DynamicCircle>();
+area.Setup(x => x.Contains(position)).Returns(true);
+```
+
+A component which you create this way is not streamed.
+
 ## Test mode
 
 Join `127.0.0.1:7777` after starting the server, then type `/scenarios`.

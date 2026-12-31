@@ -22,8 +22,7 @@ public static class DynamicObjectExtensions
             }
 
             services.TryAddSingleton<IObjectCapacity, ObjectCapacity>();
-            services.AddStreamLayer<DynamicObjectStreamer>();
-            services.TryAddSingleton<IDynamicObjectService>(x => x.GetRequiredService<DynamicObjectStreamer>());
+            services.AddStreamLayer<DynamicObjectStreamer, IDynamicObjectService>();
 
             if (services.All(x => x.ServiceType != typeof(DynamicObjectSystem)))
             {

@@ -12,6 +12,13 @@ public class DynamicRaceCheckpoint : StreamedComponent
     private Vector3 _nextPosition;
     private float _size;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicRaceCheckpoint" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicRaceCheckpoint() : this(default, default, default, 0, 0)
+    {
+    }
+
     internal DynamicRaceCheckpoint(CheckpointType type, Vector3 position, Vector3 nextPosition, float size, float streamDistance)
         : base(position, streamDistance)
     {
@@ -21,7 +28,7 @@ public class DynamicRaceCheckpoint : StreamedComponent
     }
 
     /// <summary>Gets or sets the type.</summary>
-    public CheckpointType CheckpointType
+    public virtual CheckpointType CheckpointType
     {
         get => _type;
         set
@@ -32,7 +39,7 @@ public class DynamicRaceCheckpoint : StreamedComponent
     }
 
     /// <summary>Gets or sets the position to which the arrow points.</summary>
-    public Vector3 NextPosition
+    public virtual Vector3 NextPosition
     {
         get => _nextPosition;
         set
@@ -43,7 +50,7 @@ public class DynamicRaceCheckpoint : StreamedComponent
     }
 
     /// <summary>Gets or sets the size.</summary>
-    public float Size
+    public virtual float Size
     {
         get => _size;
         set

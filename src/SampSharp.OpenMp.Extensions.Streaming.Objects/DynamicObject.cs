@@ -12,6 +12,15 @@ public class DynamicObject : StreamedComponent
     private Vector3 _rotation;
     private bool _cameraCollision = true;
     private Movement? _movement;
+    private Vector3 _attachmentRotation;
+    private bool _syncRotation = true;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicObject" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicObject() : this(TimeProvider.System, 0, default, default, 0, 0)
+    {
+    }
 
     internal DynamicObject(TimeProvider timeProvider, int modelId, Vector3 position, Vector3 rotation, float streamDistance,
         float drawDistance) : base(position, streamDistance)
@@ -30,7 +39,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Gets or sets the model of the object. Changing it creates the object again for the players which see it.
     /// </summary>
-    public int ModelId
+    public virtual int ModelId
     {
         get => _modelId;
         set
@@ -43,7 +52,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Gets the draw distance, or 0 for the default of the model.
     /// </summary>
-    public float DrawDistance { get; }
+    public virtual float DrawDistance { get; }
 
     /// <summary>
     /// Gets or sets the position. Setting it stops a movement.
@@ -61,7 +70,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Gets or sets the rotation in degrees. Setting it during a movement cancels the rotation of the movement.
     /// </summary>
-    public Vector3 Rotation
+    public virtual Vector3 Rotation
     {
         get => _movement is { TargetRotation: { } target } m ? Vector3.Lerp(_rotation, target, Progress(m)) : _rotation;
         set
@@ -79,7 +88,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Gets or sets a value indicating whether cameras collide with the object.
     /// </summary>
-    public bool HasCameraCollision
+    public virtual bool HasCameraCollision
     {
         get => _cameraCollision;
         set
@@ -99,17 +108,17 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Gets a value indicating whether the object is moving.
     /// </summary>
-    public bool IsMoving => _movement is not null;
+    public virtual bool IsMoving => _movement is not null;
 
     /// <summary>
     /// Gets the rotation of the object relative to what it is attached to.
     /// </summary>
-    public Vector3 AttachmentRotation { get; private set; }
+    public virtual Vector3 AttachmentRotation => _attachmentRotation;
 
     /// <summary>
     /// Gets whether an object which is attached to another object rotates along with it.
     /// </summary>
-    public bool SyncRotation { get; private set; } = true;
+    public virtual bool SyncRotation => _syncRotation;
 
     /// <inheritdoc />
     protected override bool FollowsNatively => AttachedTo is Player or Vehicle or DynamicObject;
@@ -117,7 +126,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Attaches the object to a player with a rotation.
     /// </summary>
-    public void AttachTo(Player target, Vector3 offset, Vector3 rotation)
+    public virtual void AttachTo(Player target, Vector3 offset, Vector3 rotation)
     {
         PrepareAttachment(rotation, true);
         AttachTo(target, offset);
@@ -126,7 +135,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Attaches the object to a vehicle with a rotation.
     /// </summary>
-    public void AttachTo(Vehicle target, Vector3 offset, Vector3 rotation)
+    public virtual void AttachTo(Vehicle target, Vector3 offset, Vector3 rotation)
     {
         PrepareAttachment(rotation, true);
         AttachTo(target, offset);
@@ -135,7 +144,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Attaches the object to another dynamic object with a rotation.
     /// </summary>
-    public void AttachTo(DynamicObject target, Vector3 offset, Vector3 rotation, bool syncRotation = true)
+    public virtual void AttachTo(DynamicObject target, Vector3 offset, Vector3 rotation, bool syncRotation = true)
     {
         PrepareAttachment(rotation, syncRotation);
         AttachTo((StreamedComponent)target, offset);
@@ -144,7 +153,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Gets the position to which the object is moving, or <see langword="null" />.
     /// </summary>
-    public Vector3? TargetPosition => _movement?.To;
+    public virtual Vector3? TargetPosition => _movement?.To;
 
     internal Vector3 MoveTarget => _movement?.To ?? base.Position;
 
@@ -163,7 +172,7 @@ public class DynamicObject : StreamedComponent
     /// <param name="speed">The speed in units per second.</param>
     /// <param name="rotation">The rotation to end with, or <see langword="null" /> to keep the rotation.</param>
     /// <returns>The time the movement takes.</returns>
-    public TimeSpan Move(Vector3 position, float speed, Vector3? rotation = null)
+    public virtual TimeSpan Move(Vector3 position, float speed, Vector3? rotation = null)
     {
         if (!float.IsFinite(speed) || speed <= 0)
         {
@@ -187,7 +196,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Stops the movement at the current position.
     /// </summary>
-    public void Stop()
+    public virtual void Stop()
     {
         if (_movement is null)
         {
@@ -204,7 +213,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Replaces a texture of the object.
     /// </summary>
-    public void SetMaterial(int materialIndex, int modelId, string txdName, string textureName, Color color = default)
+    public virtual void SetMaterial(int materialIndex, int modelId, string txdName, string textureName, Color color = default)
     {
         ArgumentNullException.ThrowIfNull(txdName);
         ArgumentNullException.ThrowIfNull(textureName);
@@ -214,7 +223,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Writes a text on the object.
     /// </summary>
-    public void SetMaterialText(int materialIndex, string text, ObjectMaterialSize materialSize, string fontFace, int fontSize,
+    public virtual void SetMaterialText(int materialIndex, string text, ObjectMaterialSize materialSize, string fontFace, int fontSize,
         bool bold, Color foreColor, Color backColor, ObjectMaterialTextAlign textAlignment)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -231,7 +240,7 @@ public class DynamicObject : StreamedComponent
     /// <summary>
     /// Gets a material of the object, or <see langword="null" />.
     /// </summary>
-    public DynamicObjectMaterial? GetMaterial(int materialIndex)
+    public virtual DynamicObjectMaterial? GetMaterial(int materialIndex)
     {
         return _materials.GetValueOrDefault(materialIndex);
     }
@@ -258,8 +267,8 @@ public class DynamicObject : StreamedComponent
     private void PrepareAttachment(Vector3 rotation, bool syncRotation)
     {
         Stop();
-        AttachmentRotation = rotation;
-        SyncRotation = syncRotation;
+        _attachmentRotation = rotation;
+        _syncRotation = syncRotation;
     }
 
     private void SetMaterial(int materialIndex, DynamicObjectMaterial material)

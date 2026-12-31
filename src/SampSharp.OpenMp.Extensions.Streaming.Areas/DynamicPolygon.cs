@@ -9,6 +9,13 @@ public class DynamicPolygon : DynamicArea
 {
     private readonly Vector2[] _points;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DynamicPolygon" /> class, for mocks and fakes in tests. It is not streamed.
+    /// </summary>
+    protected DynamicPolygon() : this(new Vector2[3], 0f, 0f)
+    {
+    }
+
     internal DynamicPolygon(Vector2[] points, float minZ, float maxZ) : base(Center(points), Radius(points))
     {
         ValidateRange(minZ, maxZ);
@@ -18,15 +25,15 @@ public class DynamicPolygon : DynamicArea
     }
 
     /// <summary>Gets the corners.</summary>
-    public IReadOnlyList<Vector2> Points => _points;
+    public virtual IReadOnlyList<Vector2> Points => _points;
 
     /// <summary>Gets the lowest height.</summary>
-    public float MinZ { get; }
+    public virtual float MinZ { get; }
 
     /// <summary>Gets the highest height.</summary>
-    public float MaxZ { get; }
+    public virtual float MaxZ { get; }
 
-    private protected override bool ContainsAtOrigin(Vector3 point)
+    protected override bool ContainsAtOrigin(Vector3 point)
     {
         if (point.Z < MinZ || point.Z > MaxZ)
         {
