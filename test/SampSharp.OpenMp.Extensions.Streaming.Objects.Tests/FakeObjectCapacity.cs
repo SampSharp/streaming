@@ -1,4 +1,6 @@
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+using SampSharp.Entities.SAMP;
+
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 internal sealed class FakeObjectCapacity : IObjectCapacity
 {

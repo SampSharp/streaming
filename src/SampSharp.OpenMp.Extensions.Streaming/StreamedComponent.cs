@@ -1,6 +1,7 @@
 using System.Numerics;
+using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// The base type of components which are streamed to players.

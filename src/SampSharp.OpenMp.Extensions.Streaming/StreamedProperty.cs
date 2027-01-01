@@ -1,4 +1,4 @@
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// Identifies a property of a streamed item which affects the instances which are streamed in.

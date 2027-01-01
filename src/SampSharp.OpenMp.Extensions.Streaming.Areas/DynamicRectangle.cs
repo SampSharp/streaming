@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// An axis aligned rectangle on the X/Y plane, of any height.

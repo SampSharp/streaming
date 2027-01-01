@@ -2,7 +2,7 @@ using System.Numerics;
 using SampSharp.Entities;
 using SampSharp.Entities.SAMP;
 using SampSharp.Entities.SAMP.Commands;
-using SampSharp.Entities.SAMP.Streaming;
+using SampSharp.Entities.Extensions.Streaming;
 using SampSharp.OpenMp.Core.Api;
 
 namespace TestMode.Streaming.Scenarios;

@@ -1,6 +1,7 @@
 using System.Numerics;
+using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// Creates dynamic checkpoints and race checkpoints. Do not set checkpoints of players yourself while using these, as

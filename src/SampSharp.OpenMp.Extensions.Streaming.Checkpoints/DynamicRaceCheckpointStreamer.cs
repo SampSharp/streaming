@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
+using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 internal sealed class DynamicRaceCheckpointStreamer(IOptions<StreamingOptions> options, IEventDispatcher eventDispatcher)
     : CheckpointStreamer<DynamicRaceCheckpoint>(options, eventDispatcher)

@@ -1,4 +1,6 @@
-namespace SampSharp.Entities.SAMP.Streaming;
+using SampSharp.Entities.SAMP;
+
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// Streams one type of item. The layers registered in the services are driven by the streaming system.

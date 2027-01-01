@@ -1,4 +1,4 @@
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// Options of dynamic map icons. A player has 100 icon slots; choose a range which the game mode does not use itself.

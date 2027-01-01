@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 // The search stops early when there is a limit, so compare what it selects with looking at every item.
 public class LimitedSearchTests

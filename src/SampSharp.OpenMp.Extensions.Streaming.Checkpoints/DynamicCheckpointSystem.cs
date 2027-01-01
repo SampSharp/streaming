@@ -1,4 +1,6 @@
-namespace SampSharp.Entities.SAMP.Streaming;
+using SampSharp.Entities.SAMP;
+
+namespace SampSharp.Entities.Extensions.Streaming;
 
 internal sealed class DynamicCheckpointSystem(IDynamicCheckpointService service, IEventDispatcher eventDispatcher) : ISystem
 {

@@ -1,6 +1,7 @@
+using SampSharp.Entities.SAMP;
 using SampSharp.OpenMp.Core.Api;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 // open.mp only has actors for all players at once, so the message which shows an actor to a player is stopped for those
 // who may not see it.

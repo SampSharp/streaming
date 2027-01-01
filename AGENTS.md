@@ -36,7 +36,7 @@
 
 ## Code conventions
 
-- `.editorconfig` is authoritative. Namespace `SampSharp.Entities.SAMP.Streaming`.
+- `.editorconfig` is authoritative. Namespace `SampSharp.Entities.Extensions.Streaming`.
 - Name tests `<subject>_should_<scenario>`.
 
 ## Building and testing

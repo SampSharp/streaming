@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
+using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 // A player is shown one checkpoint of a kind at a time, so the item itself serves as the handle.
 internal abstract class CheckpointStreamer<TItem>(IOptions<StreamingOptions> options, IEventDispatcher eventDispatcher)

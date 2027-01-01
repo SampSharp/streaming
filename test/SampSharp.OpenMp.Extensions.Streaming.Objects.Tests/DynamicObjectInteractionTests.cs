@@ -1,9 +1,10 @@
 using System.Numerics;
 using Microsoft.Extensions.Options;
 using Moq;
+using SampSharp.Entities.SAMP;
 using SampSharp.OpenMp.Core.Api;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 public class DynamicObjectInteractionTests
 {

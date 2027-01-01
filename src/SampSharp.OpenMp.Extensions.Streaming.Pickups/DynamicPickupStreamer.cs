@@ -1,7 +1,8 @@
 using System.Numerics;
 using Microsoft.Extensions.Options;
+using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 // A pickup exists once for all players; players which may not see it have it hidden.
 internal sealed class DynamicPickupStreamer : GlobalStreamLayer<DynamicPickup, Pickup>, IDynamicPickupService

@@ -1,7 +1,8 @@
 using System.Numerics;
-using SampSharp.Entities.SAMP.Streaming.Spatial;
+using SampSharp.Entities.Extensions.Streaming.Spatial;
+using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// The base type of layers which stream items to each player separately.

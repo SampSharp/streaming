@@ -1,6 +1,7 @@
 using System.Numerics;
+using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 internal sealed class TestItem(Vector3 position, float streamDistance) : StreamedComponent(position, streamDistance),
     IStreamArea

@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// The entries of a dictionary of a layer. Unlike <see cref="IReadOnlyDictionary{TKey,TValue}" />, going through them

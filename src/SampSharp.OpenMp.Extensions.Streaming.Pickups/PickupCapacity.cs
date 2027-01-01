@@ -1,6 +1,6 @@
 using SampSharp.OpenMp.Core.Api;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 internal interface IPickupCapacity
 {

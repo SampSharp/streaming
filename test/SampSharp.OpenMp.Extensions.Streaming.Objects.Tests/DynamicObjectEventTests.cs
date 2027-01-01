@@ -1,8 +1,9 @@
 using System.Numerics;
 using Microsoft.Extensions.Options;
 using Moq;
+using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 public class DynamicObjectEventTests
 {

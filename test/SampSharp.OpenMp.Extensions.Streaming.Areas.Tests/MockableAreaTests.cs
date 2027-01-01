@@ -1,7 +1,7 @@
 using System.Numerics;
 using Moq;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 // Moq derives from the components the same way a game mode can from its own test project.
 public class MockableAreaTests

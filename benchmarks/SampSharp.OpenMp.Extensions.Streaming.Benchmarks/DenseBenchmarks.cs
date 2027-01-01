@@ -2,8 +2,8 @@ using System.Numerics;
 using BenchmarkDotNet.Attributes;
 using SampSharp.Entities;
 using SampSharp.Entities.SAMP;
-using SampSharp.Entities.SAMP.Streaming;
-using SampSharp.Entities.SAMP.Streaming.Tests;
+using SampSharp.Entities.Extensions.Streaming;
+using SampSharp.Entities.Extensions.Streaming.Tests;
 
 /// <summary>
 /// One update of all players of a crowded map: far more items are in range than the limit allows.

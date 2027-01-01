@@ -3,8 +3,8 @@ using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
 using SampSharp.Entities;
 using SampSharp.Entities.SAMP;
-using SampSharp.Entities.SAMP.Streaming;
-using SampSharp.Entities.SAMP.Streaming.Tests;
+using SampSharp.Entities.Extensions.Streaming;
+using SampSharp.Entities.Extensions.Streaming.Tests;
 
 BenchmarkSwitcher.FromAssembly(typeof(StreamingBenchmarks).Assembly).Run(args);
 

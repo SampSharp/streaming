@@ -1,4 +1,6 @@
-namespace SampSharp.Entities.SAMP.Streaming;
+using SampSharp.Entities.SAMP;
+
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// Provides control over the streaming of items.
