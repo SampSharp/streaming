@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using SampSharp.Entities;
 using SampSharp.Entities.SAMP;
 
@@ -40,6 +41,22 @@ internal sealed class FakeEventDispatcher : IEventDispatcher
     {
         Invoke(name, arguments);
         return defaultValue;
+    }
+
+    public void InvokeUnboxed<TArgs>(string name, TArgs arguments) where TArgs : struct, ITuple
+    {
+        Invoke(name, ToArray(arguments));
+    }
+
+    public TResult InvokeAsUnboxed<TArgs, TResult>(string name, TResult defaultValue, TArgs arguments)
+        where TArgs : struct, ITuple
+    {
+        return InvokeAs(name, defaultValue, ToArray(arguments));
+    }
+
+    private static object[] ToArray<TArgs>(TArgs arguments) where TArgs : struct, ITuple
+    {
+        return Enumerable.Range(0, arguments.Length).Select(i => arguments[i]!).ToArray();
     }
 
     public void UseMiddleware(string name, Func<EventDelegate, EventDelegate> middleware)
