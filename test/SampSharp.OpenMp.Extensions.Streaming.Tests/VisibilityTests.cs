@@ -1,4 +1,4 @@
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 public class VisibilityTests
 {

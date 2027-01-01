@@ -1,4 +1,6 @@
-namespace SampSharp.Entities.SAMP.Streaming;
+using SampSharp.Entities.SAMP;
+
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// A material of a <see cref="DynamicObject" />: a <see cref="Texture" /> or a <see cref="Text" />.

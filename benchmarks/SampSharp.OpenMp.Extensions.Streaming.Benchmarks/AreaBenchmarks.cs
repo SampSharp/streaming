@@ -3,8 +3,8 @@ using BenchmarkDotNet.Attributes;
 using Microsoft.Extensions.Options;
 using SampSharp.Entities;
 using SampSharp.Entities.SAMP;
-using SampSharp.Entities.SAMP.Streaming;
-using SampSharp.Entities.SAMP.Streaming.Tests;
+using SampSharp.Entities.Extensions.Streaming;
+using SampSharp.Entities.Extensions.Streaming.Tests;
 
 /// <summary>
 /// The areas of all players: once the update of each interval, and once the check of one player update of each.

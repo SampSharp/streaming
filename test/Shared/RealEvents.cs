@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 // The event dispatcher of SampSharp, so tests see what a game mode receives. It is internal, so it is created by
 // reflection.

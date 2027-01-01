@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// A part of the world to which items can be limited, see <see cref="StreamedComponent.Area" />. The areas of the Areas

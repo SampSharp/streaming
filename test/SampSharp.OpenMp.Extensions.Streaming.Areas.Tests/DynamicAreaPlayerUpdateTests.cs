@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SampSharp.OpenMp.Core.Std.Chrono;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 public class DynamicAreaPlayerUpdateTests
 {

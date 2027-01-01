@@ -1,6 +1,7 @@
 using System.Numerics;
+using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 // A refresh skips players for which nothing changed, which must not differ from updating them.
 public class IdlePlayerTests

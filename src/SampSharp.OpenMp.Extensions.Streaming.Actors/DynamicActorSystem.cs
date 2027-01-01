@@ -1,6 +1,8 @@
+using SampSharp.Entities.SAMP;
 using SampSharp.OpenMp.Core.Api;
+using BodyPart = SampSharp.Entities.SAMP.BodyPart;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 internal sealed class DynamicActorSystem(DynamicActorStreamer streamer) : ISystem
 {

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using SampSharp.Entities;
 using SampSharp.Entities.SAMP;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 internal sealed class FakeTimeProvider : TimeProvider
 {

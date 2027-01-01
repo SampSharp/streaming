@@ -1,4 +1,4 @@
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 /// <summary>
 /// Options of dynamic checkpoints.

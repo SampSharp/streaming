@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <Description>Streamed map icons for SampSharp.</Description>
-    <RootNamespace>SampSharp.Entities.SAMP.Streaming</RootNamespace>
+    <RootNamespace>SampSharp.Entities.Extensions.Streaming</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

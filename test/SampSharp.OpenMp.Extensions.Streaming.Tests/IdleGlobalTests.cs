@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 // A refresh keeps what was collected for a player, which must not differ from collecting it again.
 public class IdleGlobalTests

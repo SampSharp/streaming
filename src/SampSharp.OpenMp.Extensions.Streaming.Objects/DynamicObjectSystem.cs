@@ -1,7 +1,8 @@
 using System.Numerics;
+using SampSharp.Entities.SAMP;
 using SampSharp.OpenMp.Core.Api;
 
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 // Translates the events of player objects to events of the dynamic objects they represent.
 internal sealed class DynamicObjectSystem(DynamicObjectStreamer streamer, IEventDispatcher eventDispatcher) : ISystem

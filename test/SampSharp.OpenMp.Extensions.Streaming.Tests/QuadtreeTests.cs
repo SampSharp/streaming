@@ -1,7 +1,7 @@
 using System.Numerics;
-using SampSharp.Entities.SAMP.Streaming.Spatial;
+using SampSharp.Entities.Extensions.Streaming.Spatial;
 
-namespace SampSharp.Entities.SAMP.Streaming.Tests;
+namespace SampSharp.Entities.Extensions.Streaming.Tests;
 
 public class QuadtreeTests
 {

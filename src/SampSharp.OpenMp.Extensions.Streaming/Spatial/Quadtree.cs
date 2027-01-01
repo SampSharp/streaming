@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace SampSharp.Entities.SAMP.Streaming.Spatial;
+namespace SampSharp.Entities.Extensions.Streaming.Spatial;
 
 /// <summary>
 /// A quadtree of circles in the plane. Entries are placed by their center, and every node keeps the bounding box of the

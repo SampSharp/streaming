@@ -1,4 +1,4 @@
-namespace SampSharp.Entities.SAMP.Streaming;
+namespace SampSharp.Entities.Extensions.Streaming;
 
 internal readonly record struct StreamCandidate<T>(T Item, float Distance) where T : StreamedComponent
 {
